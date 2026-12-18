@@ -440,7 +440,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.17";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.18";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1329,7 +1329,27 @@ function loadRemoteList(){
   ensureToken().then(function(){
     return fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=id,date,shift,cash,expenses,total,rows,workers,note&order=date.desc", { headers: dbHeaders() });
   }).then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
-    .then(function(rows){ R.list = rows || []; R.err = false; if (nav.screen === "list") renderList(); })
+    .then(function(rows){
+      R.list = rows || []; R.err = false;
+      /* أي وردية اتشالت أو اتفرّغت على السيرفر لازم تختفي من كل الأجهزه — حتى لو فيه نسخه قديمه على الموبايل */
+      var seen = {}, blank = {};
+      R.list.forEach(function(r){
+        if (!r || !r.date) return;
+        var kk = keyOf(r.date, r.shift);
+        seen[kk] = 1;
+        if (shiftFigures(r.rows, r.workers, r.cash, r.note).empty) blank[kk] = 1;
+      });
+      var dropped = false;
+      for (var k in S.sheets){
+        var sh = S.sheets[k];
+        if (!sh || !hasContent(sh)) continue;
+        if ((sh.sentRev || 0) <= 0) continue;              /* لسه مابعتهاش من الجهاز ده */
+        if ((sh.rev || 0) !== (sh.sentRev || 0)) continue;  /* فيها تعديل لسه ماوصلش */
+        if (!seen[k] || blank[k]){ delete S.sheets[k]; dropped = true; }
+      }
+      if (dropped) persistNow();
+      if (nav.screen === "list") renderList();
+    })
     .catch(function(){ R.err = true; if (nav.screen === "list") renderList(); });
 }
 function loadRemoteShift(k){
