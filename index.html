@@ -333,7 +333,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.2";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.3";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "";          /* https://xxxx.supabase.co */
 var SUPABASE_KEY = "";          /* anon public key */
 var TABLE = "shifts";
@@ -1064,7 +1064,10 @@ coDate = n0.date;
 render();
 setTimeout(function(){ if (dbReady()) pushSheet(keyOf(cur.date, cur.shift)); }, 1500);
 window.addEventListener("online", flushAll);
-document.addEventListener("visibilitychange", function(){ if (!document.hidden) flushAll(); });
+document.addEventListener("visibilitychange", function(){
+  if (document.hidden) persistNow();          /* قفل الشاشة أو الخروج من الصفحه: نحفظ فوراً */
+  else flushAll();
+});
 window.addEventListener("beforeunload", persistNow);
 </script>
 </body>
