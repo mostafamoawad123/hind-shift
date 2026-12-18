@@ -307,6 +307,24 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 .ms.wide i{font-size:12.5px;color:#2a3646;font-weight:700}
 /* ====== شاشه الكمبيوتر: الدفتر ياخد حجم الشاشه كلها ====== */
 .mgrnote{font-size:13px;color:#5b6774;text-align:center;padding:6px 10px 0;font-weight:700}
+/* ---- اختيار الشهر ---- */
+.mpwrap{position:fixed;inset:0;background:rgba(28,38,52,.42);display:flex;align-items:center;justify-content:center;padding:14px;z-index:80}
+.mpcard{background:var(--paper);border:1.5px solid var(--rule);border-radius:6px;padding:12px;width:100%;max-width:560px;max-height:90vh;overflow:auto;box-shadow:0 12px 34px rgba(0,0,0,.28)}
+.mphead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.mpy{font:inherit;font-size:15px;font-weight:700;padding:8px 14px;border:1px solid #c9c1ad;border-radius:4px;background:transparent;color:#2a3646;touch-action:manipulation}
+.mpy:active{background:#eae4d3}
+.mpyear{flex:1 1 auto;text-align:center;font-weight:700;color:#1e3a63}
+.mpx{font:inherit;font-size:16px;line-height:1;padding:4px 8px;border:0;background:transparent;color:#8a8172;touch-action:manipulation}
+.mpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mpm{font:inherit;font-size:14px;padding:11px 4px;border:1px solid #cfc6b0;border-radius:4px;background:#fdfbf4;color:#2a3646;touch-action:manipulation}
+.mpm.on{background:#1e3a63;color:#fdfbf4;border-color:#1e3a63;font-weight:700}
+.mpdayhead{margin:12px 0 6px;font-size:13px;color:#7a7059;text-align:center}
+.mpdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.mpd{font:inherit;font-size:14px;padding:9px 0;border:1px solid #cfc6b0;border-radius:4px;background:#fdfbf4;color:#2a3646;touch-action:manipulation}
+.mpd.on{background:#1e3a63;color:#fdfbf4;border-color:#1e3a63;font-weight:700}
+.mdate{cursor:pointer}
+.mdate .mcar{font-style:normal;font-size:11px;color:#8a8172;margin-right:3px}
+
 @media screen and (min-width:900px){
   .wrap{max-width:none;padding:0 18px 44px}
   .bar{padding:14px 6px 12px}
@@ -425,6 +443,17 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .lcard{max-width:560px;padding:34px 30px 30px}
   .lin{padding:14px}
 }
+/* خط تخين على الكمبيوتر — نفس المقاسات بالظبط */
+@media screen and (min-width:900px){
+  .wrap, .wrap *{font-weight:700 !important}
+  .wrap .brand, .wrap .bism, .wrap .lbrand,
+  .wrap .sheet th, .wrap tfoot td, .wrap .ms b,
+  .wrap .lrow .k, .wrap .tab, .wrap .chip, .wrap .seg button,
+  .wrap .savebtn, .wrap .clearbtn, .wrap .calcbtn, .wrap .addbtn,
+  .wrap .lbtn, .wrap .zerobtn, .wrap .confirmbar .cyes,
+  .wrap .crow .lbl, .wrap .crow .val, .wrap .mpm.on, .wrap .mpd.on,
+  .wrap .mpyear, .wrap .mtitle{font-weight:800 !important}
+}
 </style>
 </head>
 <body>
@@ -466,7 +495,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     <div class="top"><div class="brand" id="tBrand">الدفتر</div></div>
     <div class="bism" id="tBism">بسم الله الرحمن الرحيم</div>
     <div class="meta">
-      <span>التاريخ <b id="tDate">١٥/١٢</b></span>
+      <span class="mdate" id="metaDate">التاريخ <b id="tDate">١٥/١٢</b> <i class="mcar">▾</i></span>
       <span class="dot">•</span>
       <span id="tWeek">الجمعة</span>
       <span class="dot">•</span>
@@ -532,6 +561,19 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   </div>
   <div class="savehint" id="saveHint" hidden></div>
 
+  <div class="mpwrap" id="monthPick" hidden>
+    <div class="mpcard">
+      <div class="mphead">
+        <button class="mpy" id="mpPrevY" type="button">‹</button>
+        <div class="mpyear" id="mpYear">—</div>
+        <button class="mpy" id="mpNextY" type="button">›</button>
+        <button class="mpx" id="mpClose" type="button" aria-label="إغلاق">×</button>
+      </div>
+      <div class="mpgrid" id="mpMonths"></div>
+      <div class="mpdayhead" id="mpDayHead">اختار اليوم</div>
+      <div class="mpdays" id="mpDays"></div>
+    </div>
+  </div>
   <div id="listScreen" hidden>
     <div class="tabs">
       <button class="tab on" id="tabShifts" type="button">الورديات</button>
@@ -580,7 +622,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.37";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.39";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1314,12 +1356,7 @@ document.getElementById("listRows").addEventListener("click", function(e){
   render();
   if (!hasContent(S.sheets[k])) loadRemoteShift(k);
 });
-document.getElementById("dateBtn").addEventListener("click", function(){
-  var dp = document.getElementById("dp");
-  dp.value = cur.date;
-  try { if (dp.showPicker) { dp.showPicker(); return; } } catch(e){}
-  dp.click();
-});
+document.getElementById("dateBtn").addEventListener("click", function(){ mpOpen("paper"); });
 document.getElementById("dp").addEventListener("change", function(){
   if (this.value){ cur.date = this.value; render(); }
 });
@@ -1340,12 +1377,7 @@ document.getElementById("cashRows").addEventListener("click", function(e){
   var id = e.target && e.target.getAttribute ? e.target.getAttribute("data-del") : null;
   if (id) delCashout(id);
 });
-document.getElementById("coDateBtn").addEventListener("click", function(){
-  var dp = document.getElementById("dp2");
-  dp.value = coDate || iso(new Date());
-  try { if (dp.showPicker) { dp.showPicker(); return; } } catch(e){}
-  dp.click();
-});
+document.getElementById("coDateBtn").addEventListener("click", function(){ mpOpen("cash"); });
 document.getElementById("dp2").addEventListener("change", function(){
   if (this.value){ coDate = this.value; viewMonth = String(this.value).slice(0, 7); renderCash(); }
 });
@@ -1353,12 +1385,7 @@ document.getElementById("mPrev").addEventListener("click", function(){
   viewMonth = shiftMonth(viewMonth || String(cur.date).slice(0,7), -1); renderList();
 });
 /* الضغط على اسم الشهر يفتح نفس تقويم الورقة، وتختار الشهر على طول */
-document.getElementById("mTitle").addEventListener("click", function(){
-  var dp = document.getElementById("dp3");
-  dp.value = viewMonth + "-01";
-  try { if (dp.showPicker) { dp.showPicker(); return; } } catch(e){}
-  dp.click();
-});
+document.getElementById("mTitle").addEventListener("click", function(){ mpOpen("list"); });
 document.getElementById("dp3").addEventListener("change", function(){
   if (this.value){ viewMonth = String(this.value).slice(0, 7); renderList(); }
 });
@@ -2073,6 +2100,87 @@ document.getElementById("loginBtn").addEventListener("click", doLogin);
 document.getElementById("loginPass").addEventListener("keydown", function(e){ if (e.key === "Enter") doLogin(); });
 document.getElementById("loginEmail").addEventListener("keydown", function(e){ if (e.key === "Enter") document.getElementById("loginPass").focus(); });
 document.getElementById("logoutBtn").addEventListener("click", function(){ signOut(); });
+
+/* ====== اختيار الشهر (بالماوس وعلى الموبايل) ====== */
+var MP = { y: 0, m: 0, day: 1, target: "paper" };
+function mpDaysIn(y, m){ return new Date(y, m + 1, 0).getDate(); }
+function mpOpen(target){
+  MP.target = target || "paper";
+  var src;
+  if (MP.target === "list") src = viewMonth || String(cur.date).slice(0, 7);
+  else if (MP.target === "cash") src = coDate || iso(new Date());
+  else src = cur.date || iso(new Date());
+  var p = String(src).split("-");
+  MP.y = +p[0]; MP.m = (+p[1]) - 1;
+  MP.day = p[2] ? +p[2] : 1;
+  document.getElementById("monthPick").hidden = false;
+  mpPaint();
+}
+function mpClose(){ document.getElementById("monthPick").hidden = true; }
+function mpPaint(){
+  document.getElementById("mpYear").textContent = toAr(String(MP.y));
+  var host = document.getElementById("mpMonths");
+  host.innerHTML = "";
+  for (var i = 0; i < 12; i++){
+    var b = el("button", "mpm" + (i === MP.m ? " on" : ""), { type: "button" });
+    b.textContent = MONTHS_AR[i];
+    b.setAttribute("data-m", String(i));
+    host.appendChild(b);
+  }
+  var showDays = (MP.target !== "list");
+  var dh = document.getElementById("mpDayHead"), dd = document.getElementById("mpDays");
+  dh.hidden = !showDays; dd.hidden = !showDays;
+  dd.innerHTML = "";
+  if (!showDays) return;
+  var n = mpDaysIn(MP.y, MP.m);
+  if (MP.day > n) MP.day = n;
+  for (var d = 1; d <= n; d++){
+    var bb = el("button", "mpd" + (d === MP.day ? " on" : ""), { type: "button" });
+    bb.textContent = toAr(String(d));
+    bb.setAttribute("data-d", String(d));
+    dd.appendChild(bb);
+  }
+}
+function mpPickMonth(m){
+  MP.m = m;
+  if (MP.target === "list"){
+    viewMonth = MP.y + "-" + pad(MP.m + 1);
+    mpClose();
+    renderList();
+    return;
+  }
+  mpPaint();          /* الشهر اتحدد — نختار اليوم بعده */
+}
+function mpPickDay(d){
+  MP.day = d;
+  var dayIso = MP.y + "-" + pad(MP.m + 1) + "-" + pad(MP.day);
+  if (MP.target === "cash"){
+    coDate = dayIso;
+    mpClose();
+    renderCash();
+    return;
+  }
+  cur.date = dayIso;
+  nav.screen = "paper"; nav.mode = "edit"; nav.key = null;
+  mpClose();
+  render();
+}
+document.getElementById("mpMonths").addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest(".mpm") : null;
+  if (!b) return;
+  mpPickMonth(parseInt(b.getAttribute("data-m"), 10));
+});
+document.getElementById("mpDays").addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest(".mpd") : null;
+  if (!b) return;
+  mpPickDay(parseInt(b.getAttribute("data-d"), 10));
+});
+document.getElementById("mpPrevY").addEventListener("click", function(){ MP.y--; mpPaint(); });
+document.getElementById("mpNextY").addEventListener("click", function(){ MP.y++; mpPaint(); });
+document.getElementById("mpClose").addEventListener("click", mpClose);
+document.getElementById("monthPick").addEventListener("click", function(e){ if (e.target === this) mpClose(); });
+document.getElementById("metaDate").addEventListener("click", function(){ mpOpen("paper"); });
+document.addEventListener("keydown", function(e){ if (e.key === "Escape" && !document.getElementById("monthPick").hidden) mpClose(); });
 
 /* ====== التشغيل ====== */
 /* لو الصفحه دي نسخه قديمه محفوظه في الكاش، نستبدلها بالنسخه الحاليه */
