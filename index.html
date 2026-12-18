@@ -332,6 +332,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
+var BUILD = "2026-12-18.2";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "";          /* https://xxxx.supabase.co */
 var SUPABASE_KEY = "";          /* anon public key */
 var TABLE = "shifts";
@@ -1029,6 +1030,18 @@ function loadRemoteShift(k){
 }
 
 /* ====== التشغيل ====== */
+/* لو الصفحه دي نسخه قديمه محفوظه في الكاش، نستبدلها بالنسخه الحاليه */
+(function(){
+  if (/[?&]v=/.test(location.search)) return;
+  try {
+    fetch("index.html?x=" + Date.now(), { cache: "no-store" })
+      .then(function(r){ return r.ok ? r.text() : ""; })
+      .then(function(t){
+        var m = t && t.match(/var BUILD = "([^"]+)"/);
+        if (m && m[1] !== BUILD) location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]));
+      }).catch(function(){});
+  } catch(e){}
+})();
 load();
 var n0 = nowSheet();
 cur.date = n0.date; cur.shift = n0.shift;
