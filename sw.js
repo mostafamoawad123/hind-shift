@@ -25,7 +25,7 @@ self.addEventListener("message", function(e){
 });
 
 function isPage(req, url){
-  return req.mode === "navigate" || url.pathname === "/" || //index.html$/.test(url.pathname);
+  return req.mode === "navigate" || url.pathname === "/" || /\/index\.html$/.test(url.pathname);
 }
 
 self.addEventListener("fetch", function(e){
