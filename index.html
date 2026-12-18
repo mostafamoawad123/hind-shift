@@ -458,6 +458,14 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .wrap .mpyear, .wrap .mtitle{font-weight:800 !important}
   /* نوع الخط: Cairo غليظ على الكمبيوتر بس — المقاسات زي ما هي */
   .wrap, .wrap *{font-family:"Cairo","Noto Naskh Arabic","Traditional Arabic","Segoe UI",Tahoma,sans-serif !important}
+  /* بوكس التاريخ على الكمبيوتر: يدخل في الشاشه من غير سكرول */
+  .mpcard{max-height:92vh;padding:10px}
+  .mpgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .mpm{padding:6px 4px}
+  .mpdays{gap:4px}
+  .mpd{padding:5px 0}
+  .mpdayhead{margin:8px 0 4px}
+  .mphead{margin-bottom:6px}
 }
 </style>
 </head>
@@ -627,7 +635,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.41";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.42";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
