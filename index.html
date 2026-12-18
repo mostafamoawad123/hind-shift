@@ -390,6 +390,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     <button class="savebtn" id="saveImgBtn" type="button">حفظ الوردية</button>
     <button class="clearbtn" id="newPaperBtn" type="button">ورقة جديدة</button>
   </div>
+  <div class="cmsg" id="paperMsg" hidden></div>
   <div class="confirmbar" id="newConfirm" hidden>
     <div class="ctext" id="newText"></div>
     <div class="crow2">
@@ -436,7 +437,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.13";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.14";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1234,6 +1235,21 @@ function queueSync(k){
   if (st.timer) clearTimeout(st.timer);
   st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 250);
 }
+function paperMsg(msg){
+  var n = document.getElementById("paperMsg");
+  if (!n) return;
+  if (!msg){ n.hidden = true; n.textContent = ""; return; }
+  n.textContent = msg;
+  n.className = "cmsg";
+  n.hidden = false;
+}
+function unsentLeft(){
+  for (var k in S.sheets){
+    var sh = S.sheets[k];
+    if ((sh.rev || 0) !== (sh.sentRev || 0)) return true;
+  }
+  return false;
+}
 function pushSheet(k){
   if (!dbReady()) return;
   var sh = S.sheets[k];
@@ -1268,9 +1284,11 @@ function pushSheet(k){
     if (!r.ok) throw new Error("http " + r.status);
     st.sending = false;
     sh.sentRev = rev; persistNow();
+    if (!unsentLeft()) paperMsg("");
     if (st.again){ st.again = false; pushSheet(k); }
   }).catch(function(){
     st.sending = false;
+    paperMsg("مش قادر أحفظ الوردية على السيرفر دلوقتي — محفوظة على الموبايل وهتتبعت لوحدها");
     if (st.timer) clearTimeout(st.timer);
     st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 20000);
   });
