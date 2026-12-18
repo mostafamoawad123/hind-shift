@@ -248,6 +248,8 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 }
 .tab.on{background:#2f4a3a;color:#fdfbf4;border-color:#2f4a3a}
 .mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 8px}
+.mnow{padding:0 2px 8px;text-align:center}
+.mnow .chip{font-size:12px;padding:4px 12px}
 .addbox{
   background:var(--paper);border:1px solid #cfc6b0;border-radius:3px;
   box-shadow:0 1px 0 #d8d0bd;padding:9px 10px;margin-bottom:10px;
@@ -411,6 +413,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
       <div class="mtitle" id="mTitle">—</div>
       <button class="chip" id="mNext" type="button">›</button>
     </div>
+    <div class="mnow" id="mNowWrap" hidden><button class="chip" id="mNow" type="button">الشهر الحالي</button></div>
     <div id="shiftView">
       <div id="mSum" class="msum"></div>
       <div id="listRows"></div>
@@ -437,7 +440,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.15";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.16";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -864,9 +867,10 @@ function mergedList(){
   });
   return arr;
 }
+var MONTHS_AR = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 function monthLabel(ym){
   var p = String(ym).split("-");
-  return toAr(p[1]) + "/" + toAr(p[0]);
+  return (MONTHS_AR[+p[1] - 1] || toAr(p[1])) + " " + toAr(p[0]);
 }
 function shiftMonth(ym, delta){
   var p = String(ym).split("-");
@@ -876,6 +880,8 @@ function shiftMonth(ym, delta){
 function renderList(){
   if (!viewMonth) viewMonth = String(cur.date).slice(0, 7);
   document.getElementById("mTitle").textContent = monthLabel(viewMonth);
+  var nowYm = String(cur.date).slice(0, 7);
+  document.getElementById("mNowWrap").hidden = (viewMonth === nowYm);
   document.getElementById("tabShifts").className = cashTab === "shifts" ? "tab on" : "tab";
   document.getElementById("tabCash").className = cashTab === "cash" ? "tab on" : "tab";
   document.getElementById("shiftView").hidden = (cashTab !== "shifts");
@@ -1129,6 +1135,9 @@ document.getElementById("dp2").addEventListener("change", function(){
 });
 document.getElementById("mPrev").addEventListener("click", function(){
   viewMonth = shiftMonth(viewMonth || String(cur.date).slice(0,7), -1); renderList();
+});
+document.getElementById("mNow").addEventListener("click", function(){
+  viewMonth = String(cur.date).slice(0, 7); renderList();
 });
 document.getElementById("mNext").addEventListener("click", function(){
   viewMonth = shiftMonth(viewMonth || String(cur.date).slice(0,7), 1); renderList();
