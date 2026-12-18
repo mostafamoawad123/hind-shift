@@ -443,7 +443,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.22";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.23";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -952,11 +952,13 @@ function renderCash(){
 
   var sum = document.getElementById("cSum");
   sum.innerHTML = "";
-  sum.appendChild(sumBit("المسحوب من النقد", fmt(withdrawn)));
-  sum.appendChild(sumBit("النقديه في الورديات", fmt(cashIn)));
+  var none = (!lines.length && !cashIn);   /* شهر مفيهوش لا سحب ولا ورديات: شرطه مش صفر */
+  var money = function(v){ return none ? "—" : fmt(v); };
+  sum.appendChild(sumBit("المسحوب من النقد", money(withdrawn)));
+  sum.appendChild(sumBit("النقديه في الورديات", money(cashIn)));
   var wide = el("div","ms wide");
   var wi = el("i"); wi.textContent = "الفاضل"; wide.appendChild(wi);
-  var wb = el("b"); wb.textContent = fmt(left); wide.appendChild(wb);
+  var wb = el("b"); wb.textContent = money(left); wide.appendChild(wb);
   sum.appendChild(wide);
 
   if (!coDate || String(coDate).slice(0, 7) !== viewMonth) coDate = coDateForMonth();
@@ -1054,8 +1056,9 @@ function loadRemoteCashouts(){
     .then(function(rows){
       if (!Array.isArray(rows)) return;
       var byId = {};
-      (S.cashouts || []).forEach(function(c){ byId[c.id] = c; });
       rows.forEach(function(r){ byId[r.id] = { id: r.id, date: r.date, reason: r.reason || "", amount: String(r.amount == null ? "" : r.amount), sent: true }; });
+      /* اللي اتشال من السيرفر لازم يختفي من كل الأجهزه — بس اللي لسه مابعتش يفضل */
+      (S.cashouts || []).forEach(function(c){ if (c.sent === false && !byId[c.id]) byId[c.id] = c; });
       S.cashouts = Object.keys(byId).map(function(k){ return byId[k]; });
       persistNow();
       if (nav.screen === "list" && cashTab === "cash") renderCash();
