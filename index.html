@@ -286,7 +286,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   font:inherit;font-size:15px;line-height:1;border:0;background:transparent;color:#b0a795;
   padding:2px 4px;touch-action:manipulation;
 }
-.mtitle{font:inherit;font-size:15.5px;font-weight:700;color:#2a3a4c;background:transparent;border:0;padding:3px 6px;border-radius:12px;touch-action:manipulation}
+.mtitle{font:inherit;font-size:14px;font-weight:700;color:#2a3a4c;background:transparent;border:0;padding:3px 6px;border-radius:12px;touch-action:manipulation;white-space:nowrap}
 .mtitle:active{background:#eae4d3}
 .mtitle::after{content:" ▾";font-size:11px;color:#8a8172}
 .msum{
@@ -443,7 +443,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.20";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.21";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -876,7 +876,8 @@ function mergedList(){
 var MONTHS_AR = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 function monthLabel(ym){
   var p = String(ym).split("-");
-  return (MONTHS_AR[+p[1] - 1] || toAr(p[1])) + " " + toAr(p[0]);
+  var name = MONTHS_AR[+p[1] - 1] || toAr(p[1]);
+  return name + " " + toAr(p[0]) + " · شهر " + toAr(String(+p[1]));
 }
 function shiftMonth(ym, delta){
   var p = String(ym).split("-");
