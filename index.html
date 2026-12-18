@@ -73,11 +73,12 @@ body{
 
 /* ---- the table ---- */
 table.sheet{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.sheet col.c1{width:41%}
-.sheet col.c2{width:28%}
-.sheet col.c3{width:9%}
-.sheet col.c4{width:12%}
-.sheet col.c5{width:10%}
+.sheet col.c1{width:27%}
+.sheet col.c2{width:13%}
+.sheet col.c3{width:26%}
+.sheet col.c4{width:9%}
+.sheet col.c5{width:13%}
+.sheet col.c6{width:12%}
 .sheet th{
   border:1px solid var(--rule);background:var(--head);color:#2a3646;
   font-size:10.5px;font-weight:700;padding:4px 0;text-align:center;line-height:1.25;
@@ -90,8 +91,7 @@ table.sheet{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13p
 }
 .sheet input:focus{outline:0;background:#fff8d6}
 .gc{display:flex;align-items:center;height:34px}
-.gc .item{flex:1 1 auto;min-width:0}
-.gc .price{flex:0 0 50px;width:50px;text-align:left;padding-left:5px}
+.gc .gen{flex:1 1 auto;min-width:0;text-align:right;padding:3px 6px}
 .mid input{text-align:center;padding:3px 1px}
 tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 .tot{text-align:center;font-size:14px;font-weight:700;color:var(--pen)}
@@ -256,11 +256,12 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 
     <table class="sheet">
       <colgroup>
-        <col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5">
+        <col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6">
       </colgroup>
       <thead>
         <tr>
-          <th id="hGeneral">مصروفات عامه</th>
+          <th id="hBand">بند</th>
+          <th id="hAmount">مبلغ</th>
           <th id="hName">أسم العامل</th>
           <th id="hIn">حضور</th>
           <th id="hOut">الانصراف</th>
@@ -269,7 +270,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
       </thead>
       <tbody id="rows"></tbody>
       <tfoot>
-        <tr><td class="tot" id="genTotal"></td><td colspan="4"></td></tr>
+        <tr><td></td><td class="tot" id="genTotal"></td><td colspan="4"></td></tr>
       </tfoot>
     </table>
 
@@ -343,7 +344,7 @@ var WEEK = ["الأحد","الاثنين","الثلاثاء","الأربعاء",
 
 var L = {
   brand:"الدفتر", bism:"بسم الله الرحمن الرحيم", dateLabel:"التاريخ",
-  general:"مصروفات عامه", name:"أسم العامل", inTime:"حضور", outTime:"الانصراف", pay:"مرتب",
+  band:"بند", amount:"مبلغ", general:"مصروفات عامه", name:"أسم العامل", inTime:"حضور", outTime:"الانصراف", pay:"مرتب",
   payroll:"سحب العمال", withdraw:"سحب من اموال", close:"تقفيل الورقيه",
   expenses:"مصاريف", cash:"نقديه", total:"الاجمالي", note:"ملاحظة",
   openLine:"الفتح تم بالتقفيل",
@@ -368,6 +369,20 @@ function toEn(s){
     .replace(/[۰-۹]/g, function(d){ return String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)); });
 }
 function digits(v){ return toEn(v).replace(/[^0-9]/g, ""); }
+/* المبلغ: اللي في عمود مبلغ، ولو فاضي ناخد آخر رقم من البند */
+function rowAmount(r){
+  if (!r) return 0;
+  if (digits(r.price) !== "") return num(r.price);
+  return num(lastNum(r.item));
+}
+/* آخر رقم في النص: "بصل 10" و"بصل10" و"بصل ١٠ جنيه" كلها بتدي 10 */
+function lastNum(text){
+  var t = toEn(String(text == null ? "" : text));
+  t = t.replace(/جنيه|جنيها|جنية|جنيهات|ج\b|LE|EGP/gi, " ");
+  var m = t.match(/\d+(?:[.,]\d+)?/g);
+  if (!m || !m.length) return "";
+  return m[m.length - 1].replace(/[.,]/g, "");
+}
 function num(v){ var d = digits(v); return d ? parseInt(d, 10) : 0; }
 function fmt(n){ return toAr(String(n)); }
 function pad(n){ return (n < 10 ? "0" : "") + n; }
@@ -446,20 +461,17 @@ function fillInputs(host, obj){
   for (var x = 0; x < ins.length; x++){
     var f = ins[x].getAttribute("data-f");
     var v = obj[f] == null ? "" : String(obj[f]);
-    ins[x].value = (f === "item" || f === "name" || f === "t" || f === "inn" || f === "out") ? v : toAr(digits(v));
+    ins[x].value = (f === "name" || f === "item" || f === "t" || f === "inn" || f === "out") ? v : toAr(digits(v));
   }
 }
 function rowEl(kind, i, r){
   var tr = el("tr");
-  var td1 = el("td"), gc = el("div","gc");
-  gc.appendChild(input(kind, i, "item", "item", { enterkeyhint:"next" }));
-  gc.appendChild(input(kind, i, "price", "price", { inputmode:"numeric" }));
-  td1.appendChild(gc); tr.appendChild(td1);
-
-  var td2 = el("td"); td2.appendChild(input(kind, i, "name", "", { enterkeyhint:"next" })); tr.appendChild(td2);
-  var td3 = el("td","mid"); td3.appendChild(input(kind, i, "inn", "", { inputmode:"numeric" })); tr.appendChild(td3);
-  var td4 = el("td","mid"); td4.appendChild(input(kind, i, "out", "", { inputmode:"numeric" })); tr.appendChild(td4);
-  var td5 = el("td","mid"); td5.appendChild(input(kind, i, "pay", "", { inputmode:"numeric" })); tr.appendChild(td5);
+  var td1 = el("td"); td1.appendChild(input(kind, i, "item", "", { enterkeyhint:"next" })); tr.appendChild(td1);
+  var td2 = el("td","mid"); td2.appendChild(input(kind, i, "price", "", { inputmode:"numeric", enterkeyhint:"next" })); tr.appendChild(td2);
+  var td3 = el("td"); td3.appendChild(input(kind, i, "name", "", { enterkeyhint:"next" })); tr.appendChild(td3);
+  var td4 = el("td","mid"); td4.appendChild(input(kind, i, "inn", "", { inputmode:"numeric" })); tr.appendChild(td4);
+  var td5 = el("td","mid"); td5.appendChild(input(kind, i, "out", "", { inputmode:"numeric" })); tr.appendChild(td5);
+  var td6 = el("td","mid"); td6.appendChild(input(kind, i, "pay", "", { inputmode:"numeric" })); tr.appendChild(td6);
 
   fillInputs(tr, r);
   return tr;
@@ -516,7 +528,7 @@ function recalc(){
   var sh = sheet();
   var gen = 0, salaries = 0;
   for (var i = 0; i < sh.rows.length; i++){
-    gen += num(sh.rows[i].price);
+    gen += rowAmount(sh.rows[i]);
     salaries += num(sh.rows[i].pay);
   }
 
@@ -928,7 +940,8 @@ function payloadFor(k){
   if (!sh) return null;
   var p = splitKey(k);
   var rows = (sh.rows || []).filter(rowFilled).map(function(r){
-    return [String(r.item||"").trim(), toAr(digits(r.price)), String(r.name||"").trim(),
+    var amt = rowAmount(r);
+    return [String(r.item||"").trim(), amt ? toAr(String(amt)) : "", String(r.name||"").trim(),
             String(r.inn||"").trim(), String(r.out||"").trim(), toAr(digits(r.pay))];
   });
   var workers = (sh.pay || []).filter(payFilled).map(function(w){
