@@ -317,16 +317,17 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .mhead{padding:4px 6px 12px}
   .mtitle{font-size:18px;padding:6px 12px}
   .mnow{padding:0 6px 12px}
-  .msum{padding:16px 20px;gap:14px 24px;margin-bottom:14px}
+  .msum{padding:16px 20px;gap:14px 24px;margin-bottom:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
   .ms i{font-size:13px}
   .ms b{font-size:20px}
+  .ms.wide{justify-content:flex-start;gap:12px}
   .ms.wide i{font-size:14px}
   .paper{padding:22px 26px 30px}
   .brand{font-size:22px}
   .bism{font-size:22px}
   .meta{font-size:15px;gap:14px;padding:4px 2px 5px;margin-bottom:10px}
   table.sheet{font-size:15px}
-  .sheet th{font-size:12.5px;padding:8px 0}
+  .sheet th{font-size:14px;padding:9px 0}
   .sheet td{height:46px}
   .sheet input{height:45px;font-size:16px;padding:4px 8px}
   .gc{height:46px}
@@ -505,7 +506,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.29";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.30";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
