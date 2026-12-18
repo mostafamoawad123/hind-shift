@@ -266,6 +266,8 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   border:1px solid #cfc6b0;border-radius:4px;background:#fffdf7;color:var(--pen);text-align:center;
 }
 .areason:focus,.aamt:focus{outline:0;border-color:#8d97a5;background:#fff8d6}
+.cmsg{margin-top:7px;font-size:12.5px;line-height:1.5;text-align:center;color:#9b2c2c}
+.cmsg.ok{color:#2f6b46}
 .addbtn{
   width:100%;font:inherit;font-size:14px;font-weight:700;padding:9px;border:0;border-radius:4px;
   background:#2f4a3a;color:#fdfbf4;touch-action:manipulation;
@@ -421,6 +423,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
           <input id="coAmount" class="aamt" placeholder="المبلغ" inputmode="numeric" autocomplete="off">
         </div>
         <button class="addbtn" id="coAdd" type="button">إضافة</button>
+        <div class="cmsg" id="coMsg" hidden></div>
       </div>
       <div id="cashRows"></div>
     </div>
@@ -433,7 +436,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.12";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.13";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -941,6 +944,7 @@ function renderCash(){
   var wb = el("b"); wb.textContent = fmt(left); wide.appendChild(wb);
   sum.appendChild(wide);
 
+  if (!coDate || String(coDate).slice(0, 7) !== viewMonth) coDate = coDateForMonth();
   document.getElementById("coDateBtn").textContent = coDate ? dayMonth(fromIso(coDate)) : "—";
 
   var host = document.getElementById("cashRows");
@@ -960,16 +964,38 @@ function renderCash(){
     host.appendChild(row);
   });
 }
+function coMsg(msg, ok){
+  var n = document.getElementById("coMsg");
+  n.textContent = msg || "";
+  n.className = "cmsg" + (ok ? " ok" : "");
+  n.hidden = !msg;
+  if (msg && ok) setTimeout(function(){ if (n.textContent === msg) n.hidden = true; }, 4000);
+}
+/* الشهر اللي هو شايفه هو اللي بيتحسب عليه المصروف */
+function coDateForMonth(){
+  var today = iso(new Date());
+  if (!viewMonth || viewMonth === today.slice(0, 7)) return today;
+  return viewMonth + "-01";
+}
 function addCashout(){
-  var reason = document.getElementById("coReason").value.trim();
-  var amount = digits(document.getElementById("coAmount").value);
-  if (!amount || num(amount) <= 0) return;
-  var d = coDate || iso(new Date());
+  var rEl = document.getElementById("coReason");
+  var aEl = document.getElementById("coAmount");
+  var reason = (rEl.value || "").trim();
+  var amount = digits(aEl.value);
+  if (!amount || num(amount) <= 0){
+    coMsg("اكتب المبلغ الأول", false);
+    try { aEl.focus(); } catch(e){}
+    return;
+  }
+  var d = coDate || coDateForMonth();
+  if (String(d).slice(0, 7) !== viewMonth) d = coDateForMonth();
   S.cashouts.push({ id: "co" + Date.now() + Math.random().toString(36).slice(2,6), date: d, reason: reason, amount: amount, sent: false });
   persistNow();
-  document.getElementById("coReason").value = "";
-  document.getElementById("coAmount").value = "";
+  rEl.value = "";
+  aEl.value = "";
+  coDate = d;
   renderCash();
+  coMsg("اتضاف", true);
   syncCashouts();
 }
 function delCashout(id){
@@ -995,7 +1021,14 @@ function syncCashouts(){
     }).then(function(r){
       if (!r.ok) throw new Error("http " + r.status);
       c.sent = true; persistNow();
-    }).catch(function(){});
+      var left = (S.cashouts || []).filter(function(x){ return !x.sent; }).length;
+      if (!left) coMsg("");
+    }).catch(function(){
+      coMsg("مش قادر أحفظه على السيرفر دلوقتي — محفوظ على الموبايل وهيتبعت لوحده", false);
+      if (!c.retryT){
+        c.retryT = setTimeout(function(){ c.retryT = null; syncCashouts(); }, 20000);
+      }
+    });
   });
 }
 function loadRemoteCashouts(){
@@ -1091,7 +1124,7 @@ document.getElementById("coDateBtn").addEventListener("click", function(){
   dp.click();
 });
 document.getElementById("dp2").addEventListener("change", function(){
-  if (this.value){ coDate = this.value; renderCash(); }
+  if (this.value){ coDate = this.value; viewMonth = String(this.value).slice(0, 7); renderCash(); }
 });
 document.getElementById("mPrev").addEventListener("click", function(){
   viewMonth = shiftMonth(viewMonth || String(cur.date).slice(0,7), -1); renderList();
