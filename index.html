@@ -153,6 +153,24 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   background:var(--paper);color:#2f4a3a;touch-action:manipulation;
 }
 .savebtn:active{background:#eae4d3}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions .savebtn{margin-top:0;flex:1 1 auto;min-width:0;padding:11px 6px}
+.clearbtn{
+  flex:0 0 auto;font:inherit;font-size:14px;font-weight:700;padding:11px 11px;
+  border:1.5px solid #a8443a;border-radius:3px;background:var(--paper);color:#a8443a;touch-action:manipulation;
+}
+.clearbtn:active{background:#f3e2de}
+.confirmbar{margin-top:8px;background:#fbf3ec;border:1px solid #d8b9a8;border-radius:3px;padding:9px 10px}
+.confirmbar .ctext{font-size:12.5px;line-height:1.7;color:#5a3b2e}
+.confirmbar .crow2{display:flex;gap:8px;margin-top:9px}
+.confirmbar .cyes{
+  flex:1 1 auto;font:inherit;font-size:14px;font-weight:700;padding:10px;border:1.5px solid #a8443a;
+  border-radius:3px;background:#a8443a;color:#fdfbf4;touch-action:manipulation;
+}
+.confirmbar .cno{
+  flex:0 0 84px;font:inherit;font-size:14px;padding:10px;border:1.5px solid #b9ae95;border-radius:3px;
+  background:#f6f1e3;color:#3a3325;touch-action:manipulation;
+}
 .savehint{margin-top:6px;font-size:12px;color:#7a7059;text-align:center}
 .calcbtn{
   width:53%;margin-top:10px;font:inherit;font-size:15px;font-weight:700;
@@ -366,7 +384,17 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     <div class="foot" id="hOpenLine">الفتح تم بالتقفيل</div>
   </div>
 
-  <button class="savebtn" id="saveImgBtn" type="button">حفظ الوردية</button>
+  <div class="actions" id="paperActions">
+    <button class="savebtn" id="saveImgBtn" type="button">حفظ الوردية</button>
+    <button class="clearbtn" id="newPaperBtn" type="button">ورقة جديدة</button>
+  </div>
+  <div class="confirmbar" id="newConfirm" hidden>
+    <div class="ctext" id="newText"></div>
+    <div class="crow2">
+      <button class="cyes" id="newYes" type="button">أيوه</button>
+      <button class="cno" id="newNo" type="button">لأ</button>
+    </div>
+  </div>
   <div class="savehint" id="saveHint" hidden></div>
 
   <div id="listScreen" hidden>
@@ -405,7 +433,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.7";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.8";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -645,6 +673,8 @@ function renderPaper(data){
   document.getElementById("tDate").textContent = dayMonth(d);
   document.getElementById("tWeek").textContent = WEEK[d.getDay()];
   document.getElementById("tShift").textContent = data.shift;
+  document.getElementById("shDay").className = (data.shift === L.shiftDay) ? "on" : "";
+  document.getElementById("shNight").className = (data.shift === L.shiftNight) ? "on" : "";
   document.getElementById("dateBtn").textContent = dayMonth(d);
 
   var tb = document.getElementById("rows");
@@ -760,6 +790,8 @@ function renderBar(){
   document.getElementById("btnBack").hidden = edit;
   document.getElementById("segShift").hidden = !edit;
   document.getElementById("dateBtn").hidden = !edit;
+  document.getElementById("paperActions").hidden = !edit;
+  if (!edit){ hideNewConfirm(); document.getElementById("saveHint").hidden = true; }
 }
 
 /* ====== قائمة الورديات ====== */
@@ -1468,6 +1500,83 @@ function saveShiftImage(){
   }
 }
 document.getElementById("saveImgBtn").addEventListener("click", saveShiftImage);
+
+/* ====== ورقة جديدة (تفريغ الورقة) ====== */
+var newTarget = null;
+
+function keyHasRemote(k){
+  var list = R.list || [];
+  for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === k) return true;
+  return false;
+}
+/* الورقة اتحفظت فعلاً؟ (السيرفر عنده نسخة، أو اتبعتت منه قبل كده) */
+function keySaved(k){
+  var sh = S.sheets[k];
+  if (sh && hasContent(sh) && (sh.sentRev || 0) > 0) return true;
+  return keyHasRemote(k);
+}
+function nextShiftOf(date, shift){
+  if (shift !== L.shiftNight) return { date: date, shift: L.shiftNight };
+  var d = fromIso(date); d.setDate(d.getDate() + 1);
+  return { date: iso(d), shift: L.shiftDay };
+}
+function keyBusy(k){
+  if (keySaved(k)) return true;
+  var sh = S.sheets[k];
+  return !!(sh && hasContent(sh));
+}
+function nextFreeShift(date, shift){
+  var p = { date: date, shift: shift };
+  for (var i = 0; i < 60; i++){
+    p = nextShiftOf(p.date, p.shift);
+    if (!keyBusy(keyOf(p.date, p.shift))) return p;
+  }
+  return p;
+}
+function blankSheetObj(){ return { rows:[], pay:[], wd:[], cash:"", note:"", rev:0, sentRev:0 }; }
+
+function hideNewConfirm(){
+  newTarget = null;
+  document.getElementById("newConfirm").hidden = true;
+}
+function askNewPaper(){
+  var k = keyOf(cur.date, cur.shift);
+  var sh = S.sheets[k];
+  if (!hasContent(sh)){
+    hideNewConfirm();
+    saveHint("الورقة فاضية أصلاً");
+    return;
+  }
+  var txt = document.getElementById("newText");
+  var yes = document.getElementById("newYes");
+  if (keySaved(k)){
+    var nx = nextFreeShift(cur.date, cur.shift);
+    newTarget = { key: k, next: nx };
+    txt.textContent = "الوردية دي محفوظة في كل الورديات وهتفضل زي ما هي. هتفتح ورقة فاضية " + nx.shift + " " + dayMonth(fromIso(nx.date)) + ".";
+    yes.textContent = "افتح ورقة جديدة";
+  } else {
+    newTarget = { key: k, next: null };
+    txt.textContent = "الكتابة اللي في الورقة دي لسه ماوصلتش للسيرفر. لو كملت هتتشال خالص.";
+    yes.textContent = "امسحها";
+  }
+  document.getElementById("newConfirm").hidden = false;
+}
+function doNewPaper(){
+  if (!newTarget) return;
+  var t = newTarget;
+  hideNewConfirm();
+  if (t.next){
+    cur.date = t.next.date; cur.shift = t.next.shift;
+  } else {
+    S.sheets[t.key] = blankSheetObj();
+    persistNow();
+  }
+  render();
+  saveHint(t.next ? "ورقة فاضية — الوردية القديمة في كل الورديات" : "الورقة اتفرّغت");
+}
+document.getElementById("newPaperBtn").addEventListener("click", askNewPaper);
+document.getElementById("newYes").addEventListener("click", doNewPaper);
+document.getElementById("newNo").addEventListener("click", hideNewConfirm);
 
 /* ====== شاشة الدخول ====== */
 function doLogin(){
