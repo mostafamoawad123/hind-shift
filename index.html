@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e6dfd0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -453,6 +456,8 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .wrap .lbtn, .wrap .zerobtn, .wrap .confirmbar .cyes,
   .wrap .crow .lbl, .wrap .crow .val, .wrap .mpm.on, .wrap .mpd.on,
   .wrap .mpyear, .wrap .mtitle{font-weight:800 !important}
+  /* نوع الخط: Cairo غليظ على الكمبيوتر بس — المقاسات زي ما هي */
+  .wrap, .wrap *{font-family:"Cairo","Noto Naskh Arabic","Traditional Arabic","Segoe UI",Tahoma,sans-serif !important}
 }
 </style>
 </head>
@@ -622,7 +627,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.39";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.40";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
