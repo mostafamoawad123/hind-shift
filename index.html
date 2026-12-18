@@ -533,7 +533,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.34";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.35";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -667,6 +667,8 @@ function applyRole(){
   if (zw) zw.hidden = m;
   var cb = document.getElementById("coBox");
   if (cb) cb.hidden = m;
+  var cc = document.getElementById("calcBtn");
+  if (cc) cc.hidden = m;
 }
 var KEY = "shiftbook.paper.v1";
 var ROWS_MIN = 14, PAY_MIN = 4, WD_MIN = 3;
