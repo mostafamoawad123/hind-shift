@@ -440,7 +440,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.16";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.17";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -628,7 +628,9 @@ function sheet(){ return sheetFor(keyOf(cur.date, cur.shift)); }
 function rowFilled(r){ return !!(r.item || r.price || r.name || r.inn || r.out || r.pay); }
 function payFilled(p){ return !!(p.name || p.amt); }
 function wdFilled(w){ return !!(w.t || w.a); }
-function hasContent(sh){ return !!(sh && (sh.cash || sh.note || (sh.rows||[]).some(rowFilled) || (sh.pay||[]).some(payFilled) || (sh.wd||[]).some(wdFilled))); }
+function hasContent(sh){
+  return !!(sh && (num(sh.cash) || sh.note || (sh.rows||[]).some(rowFilled) || (sh.pay||[]).some(payFilled) || (sh.wd||[]).some(wdFilled)));
+}
 
 /* ====== بناء الورقة ====== */
 function el(tag, cls, attrs){
@@ -826,7 +828,8 @@ function shiftFigures(rows, workers, cash, note){
     expenses: hasCash ? gen + sal : null,
     total: hasCash ? gen + sal + num(cash) : null,
     cash: hasCash ? cash : "",
-    empty: !(rows || []).length && !(workers || []).length && !hasCash && !String(note || "").trim()
+    /* مفيش بنود ولا عمال ولا ملاحظه ولا أرقام تقفيل (وحتى لو نقدي متسجل ٠) = ورديه فاضيه */
+    empty: !(rows || []).length && !(workers || []).length && !String(note || "").trim() && (!hasCash || num(cash) === 0)
   };
 }
 function sheetFigures(sh){
