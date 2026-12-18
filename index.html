@@ -513,10 +513,11 @@ function renderPaper(data){
 /* ====== الحساب ====== */
 function recalc(){
   var sh = sheet();
-  var gen = 0;
-  for (var i = 0; i < sh.rows.length; i++) gen += num(sh.rows[i].price);
-  var payroll = 0;
-  for (var j = 0; j < sh.pay.length; j++) payroll += num(sh.pay[j].amt);
+  var gen = 0, salaries = 0;
+  for (var i = 0; i < sh.rows.length; i++){
+    gen += num(sh.rows[i].price);
+    salaries += num(sh.rows[i].pay);
+  }
 
   var hasCash = String(sh.cash).trim() !== "";
   var gEl = document.getElementById("genTotal");
@@ -528,7 +529,7 @@ function recalc(){
     sh.calcGen = null; sh.calcExp = null; sh.calcTotal = null;
     return;
   }
-  var expenses = gen + payroll;
+  var expenses = gen + salaries;
   var total = expenses + num(sh.cash);
   sh.calcGen = gen; sh.calcExp = expenses; sh.calcTotal = total;
   gEl.textContent = fmt(gen);
