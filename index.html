@@ -147,6 +147,13 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   font:inherit;font-size:13px;color:var(--pen);padding:5px 6px;line-height:1.6;
 }
 .block textarea:focus{outline:0;background:#fff8d6}
+.savebtn{
+  width:100%;margin-top:12px;font:inherit;font-size:15px;font-weight:700;
+  padding:11px;border:1.5px solid #2f4a3a;border-radius:3px;
+  background:var(--paper);color:#2f4a3a;touch-action:manipulation;
+}
+.savebtn:active{background:#eae4d3}
+.savehint{margin-top:6px;font-size:12px;color:#7a7059;text-align:center}
 .calcbtn{
   width:53%;margin-top:10px;font:inherit;font-size:15px;font-weight:700;
   padding:11px;border:1.5px solid #2f4a3a;border-radius:3px;
@@ -359,6 +366,9 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     <div class="foot" id="hOpenLine">الفتح تم بالتقفيل</div>
   </div>
 
+  <button class="savebtn" id="saveImgBtn" type="button">حفظ الوردية</button>
+  <div class="savehint" id="saveHint" hidden></div>
+
   <div id="listScreen" hidden>
     <div class="tabs">
       <button class="tab on" id="tabShifts" type="button">الورديات</button>
@@ -395,7 +405,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.5";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.7";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1222,6 +1232,242 @@ if ("serviceWorker" in navigator){
     navigator.serviceWorker.register("sw.js").catch(function(){});
   });
 }
+
+/* ====== حفظ الوردية كصورة ====== */
+var IMG_FONT = '"Noto Naskh Arabic","Traditional Arabic",Amiri,"Segoe UI",Tahoma,serif';
+
+function imgText(ctx, t, x, y, size, color, align, bold, dir){
+  ctx.font = (bold ? "bold " : "") + size + "px " + IMG_FONT;
+  ctx.fillStyle = color;
+  ctx.textAlign = align || "right";
+  ctx.textBaseline = "middle";
+  ctx.direction = dir || "rtl";
+  ctx.fillText(String(t == null ? "" : t), x, y);
+}
+
+function imgLine(ctx, x1, y1, x2, y2, color, w){
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w || 1;
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+
+function renderPaperImage(scale){
+  scale = scale || 2;
+  var k = keyOf(cur.date, cur.shift);
+  var sh = S.sheets[k] || sheetFor(k);
+  var W = 900, M = 18, P = 26;
+  var x0 = M + P, x1 = W - M - P, CW = x1 - x0;
+
+  var rows = (sh.rows || []).slice(0, 14);
+  var pay = (sh.pay || []).slice(0, 3);
+  var cash = digits(sh.cash);
+  var hasCash = cash !== "";
+  var expVal = hasCash ? fmt(sh.calcExp || 0) : "";
+  var totVal = hasCash ? fmt(sh.calcTotal || 0) : "";
+  var genTotal = 0, payTotal = 0;
+  for (var i = 0; i < (sh.rows || []).length; i++){
+    genTotal += rowAmount(sh.rows[i]);
+    payTotal += num(sh.rows[i].pay);
+  }
+
+  var COL = [0.26, 0.10, 0.34, 0.09, 0.11, 0.10];
+  var HDR_H = 44, ROW_H = 44, NROW = 14, FOOT_H = 42;
+  var headTop = 210;
+  var tableH = HDR_H + NROW * ROW_H + FOOT_H;
+  var tableBot = headTop + tableH;
+  var blkTop = tableBot + 18, BLK_HDR = 44, BLK_ROWS = 3, blkH = BLK_HDR + BLK_ROWS * ROW_H;
+  var blkBot = blkTop + blkH;
+  var closeTop = blkBot + 18, CLOSE_W = Math.round(CW * 0.53), CLOSE_H = BLK_HDR + 3 * ROW_H;
+  var closeBot = closeTop + CLOSE_H;
+  var H = closeBot + 74;
+
+  var cv = document.createElement("canvas");
+  cv.width = Math.round(W * scale);
+  cv.height = Math.round(H * scale);
+  var ctx = cv.getContext("2d");
+  ctx.scale(scale, scale);
+
+  /* desk + paper */
+  ctx.fillStyle = "#e6dfd0"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#fdfbf4"; ctx.fillRect(M, M, W - 2 * M, H - 2 * M);
+  ctx.strokeStyle = "#cfc6b0"; ctx.lineWidth = 1;
+  ctx.strokeRect(M + 0.5, M + 0.5, W - 2 * M - 1, H - 2 * M - 1);
+
+  /* header */
+  imgText(ctx, "الدفتر", x1, M + P + 8, 30, "#1b3f7d", "right", true);
+  imgLine(ctx, x1 - 78, M + P + 26, x1, M + P + 26, "#1b3f7d", 2);
+  imgText(ctx, "بسم الله الرحمن الرحيم", W / 2, M + P + 74, 26, "#22303f", "center");
+  var dayNames = ["الأحد","الاتنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  var d = fromIso(cur.date);
+  var dateLine = "التاريخ " + dayMonth(d) + "  •  " + dayNames[d.getDay()] + "  •  " + cur.shift;
+  imgText(ctx, dateLine, W / 2, M + P + 126, 23, "#22303f", "center");
+  imgLine(ctx, x0, headTop - 22, x1, headTop - 22, "#8d97a5", 1.5);
+
+  /* table */
+  var cols = [], acc = x1;
+  for (var c = 0; c < COL.length; c++){
+    var w = (c === COL.length - 1) ? (acc - x0) : Math.round(CW * COL[c]);
+    cols.push({ right: acc, left: acc - w, w: w });
+    acc -= w;
+  }
+  ctx.fillStyle = "#f4efe0";
+  ctx.fillRect(x0, headTop, CW, HDR_H);
+  var heads = ["مصروفات عامه", "مبلغ", "أسم العامل", "حضور", "الانصراف", "مرتب"];
+  for (var c2 = 0; c2 < cols.length; c2++){
+    imgText(ctx, heads[c2], (cols[c2].right + cols[c2].left) / 2, headTop + HDR_H / 2, 18, "#2a3646", "center", true);
+  }
+  /* grid */
+  ctx.strokeStyle = "#bcc4cf"; ctx.lineWidth = 1;
+  for (var r = 0; r <= NROW + 1; r++){
+    var yy = headTop + HDR_H + r * ROW_H;
+    if (r === NROW) yy = headTop + HDR_H + NROW * ROW_H;
+    imgLine(ctx, x0, yy, x1, yy, r === 0 ? "#8d97a5" : "#bcc4cf", r === 0 ? 1.5 : 1);
+  }
+  for (var c3 = 0; c3 < cols.length; c3++){
+    imgLine(ctx, cols[c3].left, headTop, cols[c3].left, tableBot, "#bcc4cf", 1);
+  }
+  imgLine(ctx, x0, tableBot, x1, tableBot, "#8d97a5", 1.5);
+  imgLine(ctx, x1, headTop, x1, tableBot, "#8d97a5", 1.5);
+  imgLine(ctx, x0, headTop, x0, tableBot, "#8d97a5", 1.5);
+
+  /* rows */
+  for (var r2 = 0; r2 < rows.length; r2++){
+    var rr = rows[r2];
+    var y = headTop + HDR_H + r2 * ROW_H + ROW_H / 2;
+    imgText(ctx, rr.item || "", cols[0].right - 8, y, 19, "#1b3f7d");
+    imgText(ctx, digits(rr.price) !== "" ? toAr(digits(rr.price)) : (lastNum(rr.item) ? toAr(lastNum(rr.item)) : ""),
+            (cols[1].right + cols[1].left) / 2, y, 19, "#1b3f7d", "center");
+    imgText(ctx, rr.name || "", cols[2].right - 8, y, 19, "#1b3f7d");
+    imgText(ctx, rr.inn || "", (cols[3].right + cols[3].left) / 2, y, 19, "#1b3f7d", "center", false, "ltr");
+    imgText(ctx, rr.out || "", (cols[4].right + cols[4].left) / 2, y, 19, "#1b3f7d", "center", false, "ltr");
+    imgText(ctx, digits(rr.pay) !== "" ? toAr(digits(rr.pay)) : "", (cols[5].right + cols[5].left) / 2, y, 19, "#1b3f7d", "center");
+  }
+  /* footer totals */
+  var rowsBot = headTop + HDR_H + NROW * ROW_H;
+  var fy = rowsBot + FOOT_H / 2;
+  ctx.fillStyle = "#faf7ee";
+  ctx.fillRect(x0 + 1, rowsBot + 1, CW - 2, FOOT_H - 1);
+  imgText(ctx, fmt(genTotal), (cols[1].right + cols[1].left) / 2, fy, 19, "#1b3f7d", "center", true);
+  imgText(ctx, fmt(payTotal), (cols[5].right + cols[5].left) / 2, fy, 19, "#1b3f7d", "center", true);
+
+  /* blocks */
+  var halfW = Math.round(CW / 2);
+  var rightBlk = { left: x1 - halfW, right: x1 };
+  var leftBlk = { left: x0, right: x0 + halfW };
+  ctx.strokeStyle = "#8d97a5"; ctx.lineWidth = 1.5;
+  ctx.strokeRect(rightBlk.left, blkTop, halfW, blkH);
+  ctx.strokeRect(leftBlk.left, blkTop, halfW, blkH);
+  ctx.fillStyle = "#f4efe0";
+  ctx.fillRect(rightBlk.left + 1, blkTop + 1, halfW - 2, BLK_HDR - 1);
+  ctx.fillRect(leftBlk.left + 1, blkTop + 1, halfW - 2, BLK_HDR - 1);
+  imgText(ctx, "سحب العمال", rightBlk.right - 12, blkTop + BLK_HDR / 2, 19, "#2a3646", "right", true);
+  imgText(ctx, "ملاحظة", leftBlk.right - 12, blkTop + BLK_HDR / 2, 19, "#2a3646", "right", true);
+  for (var b = 0; b <= BLK_ROWS; b++){
+    imgLine(ctx, rightBlk.left, blkTop + BLK_HDR + b * ROW_H, rightBlk.right, blkTop + BLK_HDR + b * ROW_H, "#bcc4cf", 1);
+    imgLine(ctx, leftBlk.left, blkTop + BLK_HDR + b * ROW_H, leftBlk.right, blkTop + BLK_HDR + b * ROW_H, "#bcc4cf", 1);
+  }
+  for (var p2 = 0; p2 < pay.length; p2++){
+    var py = blkTop + BLK_HDR + p2 * ROW_H + ROW_H / 2;
+    imgText(ctx, pay[p2].name || "", rightBlk.right - 12, py, 18, "#1b3f7d");
+    imgText(ctx, digits(pay[p2].amt) !== "" ? toAr(digits(pay[p2].amt)) : "", rightBlk.left + 14, py, 18, "#1b3f7d", "left");
+  }
+  /* note wrapped */
+  if (sh.note){
+    var words = String(sh.note).split(/\s+/), line = "", lines = [], maxW = halfW - 28;
+    ctx.font = "18px " + IMG_FONT;
+    for (var wi = 0; wi < words.length; wi++){
+      var tst = line ? line + " " + words[wi] : words[wi];
+      if (ctx.measureText(tst).width > maxW && line){ lines.push(line); line = words[wi]; }
+      else line = tst;
+      if (lines.length >= BLK_ROWS) break;
+    }
+    if (line && lines.length < BLK_ROWS) lines.push(line);
+    for (var li = 0; li < lines.length; li++){
+      imgText(ctx, lines[li], leftBlk.right - 12, blkTop + BLK_HDR + li * ROW_H + ROW_H / 2, 18, "#1b3f7d");
+    }
+  }
+
+  /* close box */
+  var cbLeft = x1 - CLOSE_W;
+  ctx.strokeStyle = "#8d97a5"; ctx.lineWidth = 1.5;
+  ctx.strokeRect(cbLeft, closeTop, CLOSE_W, CLOSE_H);
+  ctx.fillStyle = "#f4efe0";
+  ctx.fillRect(cbLeft + 1, closeTop + 1, CLOSE_W - 2, BLK_HDR - 1);
+  imgText(ctx, "تقفيل الورقيه", (cbLeft + x1) / 2, closeTop + BLK_HDR / 2, 19, "#2a3646", "center", true);
+  var labels = ["مصاريف", "نقدي", "الاجمالي"];
+  var vals = [expVal, hasCash ? fmt(num(cash)) : "", totVal];
+  for (var q = 0; q < 3; q++){
+    var qy = closeTop + BLK_HDR + q * ROW_H;
+    imgLine(ctx, cbLeft, qy, x1, qy, "#bcc4cf", 1);
+    imgText(ctx, labels[q], x1 - 12, qy + ROW_H / 2, 19, "#2a3646", "right", true);
+    imgText(ctx, vals[q], cbLeft + 12, qy + ROW_H / 2, 20, "#1b3f7d", "left", true);
+  }
+  imgLine(ctx, cbLeft, closeTop + BLK_HDR + 3 * ROW_H, x1, closeTop + BLK_HDR + 3 * ROW_H, "#bcc4cf", 1);
+
+  /* footer line */
+  imgText(ctx, "الفتح تم بالتقفيل", W / 2, closeBot + 34, 19, "#5b6774", "center");
+
+  return cv;
+}
+
+function saveHint(msg){
+  var h = document.getElementById("saveHint");
+  h.textContent = msg || "";
+  h.hidden = !msg;
+  if (msg) setTimeout(function(){ h.hidden = true; }, 4000);
+}
+
+function shiftImageName(){
+  var d = fromIso(cur.date);
+  return "دفتر-وردية-" + cur.shift + "-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".png";
+}
+
+function downloadBlob(blob, name){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); if (a.parentNode) a.remove(); }, 2000);
+  saveHint("الصورة اتحفظت في التنزيلات");
+}
+
+function saveShiftImage(){
+  var btn = document.getElementById("saveImgBtn");
+  btn.disabled = true;
+  saveHint("بجهّز الصورة…");
+  try {
+    var cv = renderPaperImage(2);
+    var name = shiftImageName();
+    var done = function(blob){
+      btn.disabled = false;
+      if (!blob){ saveHint("مش قادر أعمل الصورة"); return; }
+      var file = null;
+      try { file = new File([blob], name, { type: "image/png" }); } catch(e){}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share){
+        navigator.share({ files: [file], title: name }).then(function(){
+          saveHint("");
+        }).catch(function(){
+          downloadBlob(blob, name);
+        });
+      } else {
+        downloadBlob(blob, name);
+      }
+    };
+    if (cv.toBlob) cv.toBlob(done, "image/png");
+    else {
+      var b64 = cv.toDataURL("image/png").split(",")[1];
+      var bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      done(new Blob([arr], { type: "image/png" }));
+    }
+  } catch(e){
+    btn.disabled = false;
+    saveHint("مش قادر أعمل الصورة");
+  }
+}
+document.getElementById("saveImgBtn").addEventListener("click", saveShiftImage);
 
 /* ====== شاشة الدخول ====== */
 function doLogin(){
