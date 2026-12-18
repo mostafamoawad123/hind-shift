@@ -443,7 +443,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.21";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.22";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -621,6 +621,7 @@ function sheetFor(k){
   if (typeof sh.rev !== "number") sh.rev = 0;
   if (typeof sh.sentRev !== "number") sh.sentRev = 0;
   if (typeof sh.cleared !== "boolean") sh.cleared = false;
+  if (typeof sh.had !== "boolean") sh.had = false;
   padTo(sh.rows, ROWS_MIN, blankRow);
   padTo(sh.pay, PAY_MIN, blankPay);
   padTo(sh.wd, WD_MIN, blankWd);
@@ -1064,12 +1065,14 @@ function loadRemoteCashouts(){
 function renderMonthSum(sum){
   var host = document.getElementById("mSum");
   host.innerHTML = "";
+  var none = !sum.n;                       /* شهر مفيهوش ورديات: الأرقام تطلع شرطه مش صفر */
+  var money = function(v){ return none ? "—" : fmt(v); };
   host.appendChild(sumBit("ورديات", fmt(sum.n)));
-  host.appendChild(sumBit("المصروفات", fmt(sum.exp)));
-  host.appendChild(sumBit("النقديه", fmt(sum.cash)));
+  host.appendChild(sumBit("المصروفات", money(sum.exp)));
+  host.appendChild(sumBit("النقديه", money(sum.cash)));
   var wide = el("div","ms wide");
   var i = el("i"); i.textContent = "اجمالي الشهر"; wide.appendChild(i);
-  var b = el("b"); b.textContent = fmt(sum.tot); wide.appendChild(b);
+  var b = el("b"); b.textContent = money(sum.tot); wide.appendChild(b);
   host.appendChild(wide);
 }
 function sumBit(label, value){
@@ -1196,6 +1199,7 @@ document.addEventListener("input", function(e){
 
   sh.rev = (sh.rev || 0) + 1;
   sh.cleared = !hasContent(sh);
+  if (!sh.cleared) sh.had = true;
   if (kind !== "cash" && kind !== "note") grow(kind);
   save();
   recalc();
@@ -1295,7 +1299,8 @@ function pushSheet(k){
 
   var body = payloadFor(k);
   if (!body) return;
-  /* الورقة لو اتفرّغت، السيرفر لازم يعرف — حتى لو الجهاز ده ماكانش هو اللي حفظها قبل كده */
+  /* الورقة لو اتفرّغت والسيرفر عنده نسخه منها، لازم يعرف — بس مش من جهاز ماشافش المحتوى ده أصلاً */
+  if (payloadEmpty(body) && !(sh.sentRev > 0) && !sh.had){ sh.sentRev = sh.rev || 0; persistNow(); return; }
 
   var rev = sh.rev || 0;
   var rec = {
