@@ -73,14 +73,15 @@ body{
 
 /* ---- the table ---- */
 table.sheet{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.sheet col.c1{width:40%}
-.sheet col.c2{width:23%}
-.sheet col.c3{width:12%}
-.sheet col.c4{width:13%}
-.sheet col.c5{width:12%}
+.sheet col.c1{width:41%}
+.sheet col.c2{width:28%}
+.sheet col.c3{width:9%}
+.sheet col.c4{width:12%}
+.sheet col.c5{width:10%}
 .sheet th{
   border:1px solid var(--rule);background:var(--head);color:#2a3646;
-  font-size:12px;font-weight:700;padding:4px 1px;text-align:center;line-height:1.25;
+  font-size:10.5px;font-weight:700;padding:4px 0;text-align:center;line-height:1.25;
+  white-space:nowrap;
 }
 .sheet td{border:1px solid var(--rule-soft);padding:0;height:34px;vertical-align:middle}
 .sheet input{
@@ -117,7 +118,8 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 .wline .a{flex:0 0 46px;width:46px;text-align:left}
 
 /* ---- the close ---- */
-.closebox{margin-top:11px;border:1.5px solid var(--rule)}
+.closewrap{display:flex;justify-content:flex-start;margin-top:11px}
+.closebox{width:53%;border:1.5px solid var(--rule)}
 .closebox .ch{
   text-align:center;font-size:13px;font-weight:700;padding:3px;
   border-bottom:1px solid var(--rule);background:var(--head);color:#2a3646;
@@ -128,9 +130,9 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 }
 .crow:last-child{border-bottom:0}
 .crow .lbl{font-size:13.5px;font-weight:700;color:#2a3646}
-.crow .val{font-size:15px;font-weight:700;color:var(--pen);min-width:80px;text-align:left}
+.crow .val{font-size:15px;font-weight:700;color:var(--pen);min-width:64px;text-align:left}
 .crow input{
-  width:96px;border:0;background:transparent;font:inherit;font-size:15px;font-weight:700;
+  width:78px;border:0;background:transparent;font:inherit;font-size:15px;font-weight:700;
   color:var(--pen);text-align:left;padding:3px 4px;
 }
 .crow input:focus{outline:0;background:#fff8d6}
@@ -140,7 +142,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 }
 .block textarea:focus{outline:0;background:#fff8d6}
 .calcbtn{
-  width:100%;margin-top:10px;font:inherit;font-size:15px;font-weight:700;
+  width:53%;margin-top:10px;font:inherit;font-size:15px;font-weight:700;
   padding:11px;border:1.5px solid #2f4a3a;border-radius:3px;
   background:#2f4a3a;color:#fdfbf4;touch-action:manipulation;
 }
@@ -282,11 +284,13 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
       </div>
     </div>
 
+    <div class="closewrap">
     <div class="closebox">
       <div class="ch" id="hClose">تقفيل الورقيه</div>
       <div class="crow"><span class="lbl" id="hExpenses">مصاريف</span><span class="val" id="cExp"></span></div>
       <div class="crow"><span class="lbl" id="hCash">نقدي</span><input id="cCash" data-k="cash" data-i="0" data-f="cash" inputmode="numeric" autocomplete="off"></div>
       <div class="crow"><span class="lbl" id="hTotal">الاجمالي</span><span class="val" id="cTot"></span></div>
+    </div>
     </div>
 
     <button class="calcbtn" id="calcBtn" type="button">احسب</button>
