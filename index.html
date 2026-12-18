@@ -286,7 +286,9 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   font:inherit;font-size:15px;line-height:1;border:0;background:transparent;color:#b0a795;
   padding:2px 4px;touch-action:manipulation;
 }
-.mtitle{font-size:15.5px;font-weight:700;color:#2a3a4c}
+.mtitle{font:inherit;font-size:15.5px;font-weight:700;color:#2a3a4c;background:transparent;border:0;padding:3px 6px;border-radius:12px;touch-action:manipulation}
+.mtitle:active{background:#eae4d3}
+.mtitle::after{content:" ▾";font-size:11px;color:#8a8172}
 .msum{
   background:var(--paper);border:1px solid #cfc6b0;border-radius:3px;
   box-shadow:0 1px 0 #d8d0bd;padding:10px 11px;margin-bottom:10px;
@@ -410,7 +412,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     </div>
     <div class="mhead">
       <button class="chip" id="mPrev" type="button">‹</button>
-      <div class="mtitle" id="mTitle">—</div>
+      <button class="mtitle" id="mTitle" type="button">—</button>
       <button class="chip" id="mNext" type="button">›</button>
     </div>
     <div class="mnow" id="mNowWrap" hidden><button class="chip" id="mNow" type="button">الشهر الحالي</button></div>
@@ -432,6 +434,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
       <div id="cashRows"></div>
     </div>
     <input type="date" id="dp2" class="dphide">
+    <input type="date" id="dp3" class="dphide">
   </div>
   </div>
 </div>
@@ -440,7 +443,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.19";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.20";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1138,6 +1141,16 @@ document.getElementById("dp2").addEventListener("change", function(){
 });
 document.getElementById("mPrev").addEventListener("click", function(){
   viewMonth = shiftMonth(viewMonth || String(cur.date).slice(0,7), -1); renderList();
+});
+/* الضغط على اسم الشهر يفتح نفس تقويم الورقة، وتختار الشهر على طول */
+document.getElementById("mTitle").addEventListener("click", function(){
+  var dp = document.getElementById("dp3");
+  dp.value = viewMonth + "-01";
+  try { if (dp.showPicker) { dp.showPicker(); return; } } catch(e){}
+  dp.click();
+});
+document.getElementById("dp3").addEventListener("change", function(){
+  if (this.value){ viewMonth = String(this.value).slice(0, 7); renderList(); }
 });
 document.getElementById("mNow").addEventListener("click", function(){
   viewMonth = iso(new Date()).slice(0, 7); renderList();
