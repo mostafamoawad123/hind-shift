@@ -433,7 +433,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.8";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.10";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -610,6 +610,7 @@ function sheetFor(k){
   if (typeof sh.note !== "string") sh.note = "";
   if (typeof sh.rev !== "number") sh.rev = 0;
   if (typeof sh.sentRev !== "number") sh.sentRev = 0;
+  if (typeof sh.cleared !== "boolean") sh.cleared = false;
   padTo(sh.rows, ROWS_MIN, blankRow);
   padTo(sh.pay, PAY_MIN, blankPay);
   padTo(sh.wd, WD_MIN, blankWd);
@@ -694,6 +695,7 @@ function renderPaper(data){
 
   if (ro){
     document.getElementById("genTotal").textContent = (data.gen == null || data.gen === "") ? "" : fmt(data.gen);
+    document.getElementById("payTotal").textContent = (data.sal == null || data.sal === "") ? "" : fmt(data.sal);
     document.getElementById("cExp").textContent = (data.exp == null || data.exp === "") ? "" : fmt(data.exp);
     document.getElementById("cTot").textContent = (data.total == null || data.total === "") ? "" : fmt(data.total);
     var all = document.getElementById("paper").querySelectorAll("input");
@@ -736,10 +738,11 @@ function recalc(){
 function localData(k){
   var sh = sheetFor(k);
   var p = splitKey(k);
+  var f = sheetFigures(sh);
   return {
     date: p.date, shift: p.shift,
     rows: sh.rows, pay: sh.pay, wd: sh.wd, cash: sh.cash, note: sh.note,
-    exp: sh.calcExp, total: sh.calcTotal, gen: sh.calcGen
+    exp: f.expenses, total: f.total, gen: f.gen, sal: f.sal
   };
 }
 function remoteData(payload){
@@ -751,12 +754,11 @@ function remoteData(payload){
   while (rows.length < 6) rows.push(blankRow());
   while (pay.length < 2) pay.push(blankPay());
   while (wd.length < 2) wd.push(blankWd());
-  var gen = 0;
-  rows.forEach(function(r){ gen += num(r.price); });
+  var f = shiftFigures(payload.rows, payload.workers, payload.cash, payload.note);
   return {
     date: payload.date, shift: payload.shift,
     rows: rows, pay: pay, wd: wd, cash: payload.cash, note: payload.note,
-    exp: payload.expenses, total: payload.total, gen: gen
+    exp: f.expenses, total: f.total, gen: f.gen, sal: f.sal
   };
 }
 
@@ -803,13 +805,38 @@ function wdSum(arr){
   });
   return t;
 }
+/* أرقام أي وردية بتتحسب من اللي فيها دلوقتي، مش من أرقام محفوظة وقت الحفظ */
+function shiftFigures(rows, workers, cash, note){
+  var gen = 0, sal = 0;
+  (rows || []).forEach(function(r){
+    gen += num(Array.isArray(r) ? r[1] : "");
+    sal += num(Array.isArray(r) ? r[5] : "");
+  });
+  /* سحب العمال مش داخل في المصاريف */
+  var hasCash = (cash !== null && cash !== undefined && String(cash).trim() !== "");
+  return {
+    gen: gen, sal: sal,
+    expenses: hasCash ? gen + sal : null,
+    total: hasCash ? gen + sal + num(cash) : null,
+    cash: hasCash ? cash : "",
+    empty: !(rows || []).length && !(workers || []).length && !hasCash && !String(note || "").trim()
+  };
+}
+function sheetFigures(sh){
+  var rows = (sh.rows || []).filter(rowFilled).map(function(r){
+    return [r.item, rowAmount(r), r.name, r.inn, r.out, r.pay];
+  });
+  var workers = (sh.pay || []).filter(payFilled).map(function(w){ return [w.name, w.amt]; });
+  return shiftFigures(rows, workers, sh.cash, sh.note);
+}
 function localList(){
   var out = [];
   for (var k in S.sheets){
     var sh = S.sheets[k];
     if (!hasContent(sh)) continue;
     var p = splitKey(k);
-    out.push({ k:k, date:p.date, shift:p.shift, expenses:sh.calcExp, cash:sh.cash, total:sh.calcTotal, out: wdSum(sh.wd) });
+    var f = sheetFigures(sh);
+    out.push({ k:k, date:p.date, shift:p.shift, expenses:f.expenses, cash:f.cash, total:f.total, out: wdSum(sh.wd) });
   }
   return out;
 }
@@ -818,7 +845,11 @@ function mergedList(){
   (R.list || []).forEach(function(r){
     if (!r || !r.date) return;
     var k = keyOf(r.date, r.shift);
-    map[k] = { k:k, date:r.date, shift:r.shift, expenses:r.expenses, cash:r.cash, total:r.total, out: wdSum(r.withdraws) };
+    var loc = S.sheets[k];
+    if (loc && loc.cleared && !hasContent(loc)) return;   /* اتفرغت على الورق: مش هتظهر بأرقام قديمة */
+    var f = shiftFigures(r.rows, r.workers, r.cash, r.note);
+    if (f.empty) return;              /* وردية اتفرغت: مبتقعدش في القايمة بأرقام مش موجودة */
+    map[k] = { k:k, date:r.date, shift:r.shift, expenses:f.expenses, cash:f.cash, total:f.total, out: wdSum(r.withdraws) };
   });
   localList().forEach(function(it){ map[it.k] = it; });
   var arr = [];
@@ -1101,6 +1132,7 @@ document.addEventListener("input", function(e){
   else if (sh[kind] && sh[kind][i]) sh[kind][i][f] = v;
 
   sh.rev = (sh.rev || 0) + 1;
+  sh.cleared = !hasContent(sh);
   if (kind !== "cash" && kind !== "note") grow(kind);
   save();
   recalc();
@@ -1175,7 +1207,9 @@ function pushSheet(k){
   if ((sh.rev || 0) === (sh.sentRev || 0)) return;
 
   var body = payloadFor(k);
-  if (!body || payloadEmpty(body)){ sh.sentRev = sh.rev || 0; persistNow(); return; }
+  if (!body) return;
+  /* لو الورقة اتفرّغت بعد ما كانت اتحفظت: لازم السيرفر يعرف، وإلا الأرقام القديمة تفضل في كل الورديات */
+  if (payloadEmpty(body) && !(sh.sentRev > 0)){ sh.sentRev = sh.rev || 0; persistNow(); return; }
 
   var rev = sh.rev || 0;
   var rec = {
@@ -1207,14 +1241,17 @@ function pushSheet(k){
 }
 function flushAll(){
   if (!dbReady()) return;
-  for (var k in S.sheets) if (hasContent(S.sheets[k])) pushSheet(k);
+  for (var k in S.sheets){
+    var sh = S.sheets[k];
+    if (hasContent(sh) || (sh.rev || 0) !== (sh.sentRev || 0)) pushSheet(k);
+  }
   syncCashouts();
 }
 
 function loadRemoteList(){
   if (!dbReady()){ R.err = true; if (nav.screen === "list") renderList(); return; }
   ensureToken().then(function(){
-    return fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=id,date,shift,cash,expenses,total&order=date.desc", { headers: dbHeaders() });
+    return fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=id,date,shift,cash,expenses,total,rows,workers,note&order=date.desc", { headers: dbHeaders() });
   }).then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(rows){ R.list = rows || []; R.err = false; if (nav.screen === "list") renderList(); })
     .catch(function(){ R.err = true; if (nav.screen === "list") renderList(); });
@@ -1540,6 +1577,7 @@ function hideNewConfirm(){
   document.getElementById("newConfirm").hidden = true;
 }
 function askNewPaper(){
+  document.getElementById("saveHint").hidden = true;
   var k = keyOf(cur.date, cur.shift);
   var sh = S.sheets[k];
   if (!hasContent(sh)){
