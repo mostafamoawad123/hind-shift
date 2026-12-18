@@ -134,8 +134,19 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   color:var(--pen);text-align:left;padding:3px 4px;
 }
 .crow input:focus{outline:0;background:#fff8d6}
-.crow.note input{width:auto;flex:1 1 auto;text-align:right;font-weight:400;font-size:13.5px;padding:3px 6px}
-.crow.note .lbl{flex:0 0 auto;margin-left:4px}
+.block textarea{
+  display:block;width:100%;height:118px;border:0;background:transparent;resize:none;
+  font:inherit;font-size:13px;color:var(--pen);padding:5px 6px;line-height:1.6;
+}
+.block textarea:focus{outline:0;background:#fff8d6}
+.calcbtn{
+  width:100%;margin-top:10px;font:inherit;font-size:15px;font-weight:700;
+  padding:11px;border:1.5px solid #2f4a3a;border-radius:3px;
+  background:#2f4a3a;color:#fdfbf4;touch-action:manipulation;
+}
+.calcbtn:active{background:#25392e}
+.flash{animation:flashv .7s ease}
+@keyframes flashv{0%{background:#fff3b8}60%{background:#fff3b8}100%{background:transparent}}
 .foot{
   margin-top:9px;padding-top:5px;border-top:1px solid var(--rule-soft);
   text-align:center;font-size:13px;color:#2a3646;
@@ -266,18 +277,19 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
         <div id="payRows"></div>
       </div>
       <div class="block">
-        <div class="bh" id="hWithdraw">سحب من اموال</div>
-        <div id="wdRows"></div>
+        <div class="bh" id="hNote">ملاحظة</div>
+        <textarea id="noteInput" data-k="note" data-i="0" data-f="note" autocomplete="off"></textarea>
       </div>
     </div>
 
     <div class="closebox">
       <div class="ch" id="hClose">تقفيل الورقيه</div>
-      <div class="crow"><span class="lbl" id="hExpenses">مصروفات</span><span class="val" id="cExp"></span></div>
-      <div class="crow"><span class="lbl" id="hCash">نقديه</span><input id="cCash" data-k="cash" data-i="0" data-f="cash" inputmode="numeric" autocomplete="off"></div>
+      <div class="crow"><span class="lbl" id="hExpenses">مصاريف</span><span class="val" id="cExp"></span></div>
+      <div class="crow"><span class="lbl" id="hCash">نقدي</span><input id="cCash" data-k="cash" data-i="0" data-f="cash" inputmode="numeric" autocomplete="off"></div>
       <div class="crow"><span class="lbl" id="hTotal">الاجمالي</span><span class="val" id="cTot"></span></div>
-      <div class="crow note"><span class="lbl" id="hNote">ملاحظة</span><input id="noteInput" data-k="note" data-i="0" data-f="note" autocomplete="off"></div>
     </div>
+
+    <button class="calcbtn" id="calcBtn" type="button">احسب</button>
 
     <div class="foot" id="hOpenLine">الفتح تم بالتقفيل</div>
   </div>
@@ -328,7 +340,7 @@ var L = {
   brand:"الدفتر", bism:"بسم الله الرحمن الرحيم", dateLabel:"التاريخ",
   general:"مصروفات عامه", name:"أسم العامل", inTime:"حضور", outTime:"الانصراف", pay:"مرتب",
   payroll:"سحب العمال", withdraw:"سحب من اموال", close:"تقفيل الورقيه",
-  expenses:"مصروفات", cash:"نقديه", total:"الاجمالي", note:"ملاحظة",
+  expenses:"مصاريف", cash:"نقديه", total:"الاجمالي", note:"ملاحظة",
   openLine:"الفتح تم بالتقفيل",
   shiftDay:"نهار", shiftNight:"ليل",
   listTitle:"كل الورديات"
@@ -475,10 +487,6 @@ function renderPaper(data){
   var pr = document.getElementById("payRows");
   pr.innerHTML = "";
   for (var j = 0; j < data.pay.length; j++) pr.appendChild(lineEl("pay", j, data.pay[j]));
-
-  var wr = document.getElementById("wdRows");
-  wr.innerHTML = "";
-  for (var m = 0; m < data.wd.length; m++) wr.appendChild(lineEl("wd", m, data.wd[m]));
 
   var cash = document.getElementById("cCash");
   cash.value = data.cash ? toAr(digits(data.cash)) : "";
@@ -774,7 +782,6 @@ function renderMonthSum(sum){
   host.appendChild(sumBit("ورديات", fmt(sum.n)));
   host.appendChild(sumBit("المصروفات", fmt(sum.exp)));
   host.appendChild(sumBit("النقديه", fmt(sum.cash)));
-  host.appendChild(sumBit("المسحوب من الدرج", fmt(sum.out)));
   var wide = el("div","ms wide");
   var i = el("i"); i.textContent = "اجمالي الشهر"; wide.appendChild(i);
   var b = el("b"); b.textContent = fmt(sum.tot); wide.appendChild(b);
@@ -820,6 +827,16 @@ document.getElementById("dp").addEventListener("change", function(){
 });
 document.getElementById("tabShifts").addEventListener("click", function(){ cashTab = "shifts"; renderList(); });
 document.getElementById("tabCash").addEventListener("click", function(){ cashTab = "cash"; renderList(); loadRemoteCashouts(); });
+document.getElementById("calcBtn").addEventListener("click", function(){
+  if (nav.mode !== "edit") return;
+  recalc();
+  var a = document.getElementById("cExp"), b = document.getElementById("cTot");
+  [a, b].forEach(function(n){
+    n.classList.remove("flash");
+    void n.offsetWidth;
+    n.classList.add("flash");
+  });
+});
 document.getElementById("coAdd").addEventListener("click", addCashout);
 document.getElementById("cashRows").addEventListener("click", function(e){
   var id = e.target && e.target.getAttribute ? e.target.getAttribute("data-del") : null;
@@ -888,12 +905,13 @@ function dirty(kind, obj){
   return wdFilled(obj);
 }
 function grow(kind){
+  if (kind !== "rows" && kind !== "pay") return;
   var sh = sheet();
   var arr = sh[kind];
   if (!arr || !arr.length) return;
   if (!dirty(kind, arr[arr.length - 1])) return;
-  arr.push(kind === "rows" ? blankRow() : kind === "pay" ? blankPay() : blankWd());
-  var host = document.getElementById(kind === "rows" ? "rows" : kind === "pay" ? "payRows" : "wdRows");
+  arr.push(kind === "rows" ? blankRow() : blankPay());
+  var host = document.getElementById(kind === "rows" ? "rows" : "payRows");
   var idx = arr.length - 1;
   host.appendChild(kind === "rows" ? rowEl("rows", idx, arr[idx]) : lineEl(kind, idx, arr[idx]));
 }
@@ -910,13 +928,10 @@ function payloadFor(k){
   var workers = (sh.pay || []).filter(payFilled).map(function(w){
     return [String(w.name||"").trim(), toAr(digits(w.amt))];
   });
-  var withdraws = (sh.wd || []).filter(wdFilled).map(function(w){
-    return [String(w.t||"").trim(), toAr(digits(w.a))];
-  });
   var hasCash = digits(sh.cash) !== "";
   return {
     t:"shift", id:k, date:p.date, shift:p.shift,
-    rows: rows, workers: workers, withdraws: withdraws,
+    rows: rows, workers: workers,
     cash: hasCash ? Number(digits(sh.cash)) : "",
     expenses: (hasCash && sh.calcExp != null) ? sh.calcExp : "",
     total: (hasCash && sh.calcTotal != null) ? sh.calcTotal : "",
@@ -924,7 +939,7 @@ function payloadFor(k){
   };
 }
 function payloadEmpty(b){
-  return !b.rows.length && !b.workers.length && !b.withdraws.length && b.cash === "" && !b.note;
+  return !b.rows.length && !b.workers.length && b.cash === "" && !b.note;
 }
 
 var syncState = {};
@@ -955,7 +970,7 @@ function pushSheet(k){
   var rev = sh.rev || 0;
   var rec = {
     id: body.id, date: body.date, shift: body.shift,
-    rows: body.rows, workers: body.workers, withdraws: body.withdraws,
+    rows: body.rows, workers: body.workers,
     cash: body.cash === "" ? null : body.cash,
     expenses: body.expenses === "" ? null : body.expenses,
     total: body.total === "" ? null : body.total,
@@ -986,7 +1001,7 @@ function flushAll(){
 
 function loadRemoteList(){
   if (!dbReady()){ R.err = true; if (nav.screen === "list") renderList(); return; }
-  fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=id,date,shift,cash,expenses,total,withdraws&order=date.desc", { headers: dbHeaders() })
+  fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=id,date,shift,cash,expenses,total&order=date.desc", { headers: dbHeaders() })
     .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(rows){ R.list = rows || []; R.err = false; if (nav.screen === "list") renderList(); })
     .catch(function(){ R.err = true; if (nav.screen === "list") renderList(); });
