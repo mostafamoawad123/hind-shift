@@ -378,6 +378,15 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .lin{font-size:17px;padding:13px 14px}
   .mgrnote{font-size:15px;padding:8px 10px 0}
 }
+/* صفوف بتتضاف وقت التشغيل (مصاريف من النقد وسطور سحب العمال) — بنفس مقاس الكمبيوتر الكبير */
+@media screen and (min-width:900px){
+  .crowx{padding:16px 20px;margin:0 0 10px}
+  .crowx .ck{font-size:25px;font-weight:700}
+  .crowx .cr{font-size:25px;font-weight:700;color:#2a3646}
+  .crowx .ca{font-size:25px;font-weight:700}
+  .crowx .cx{font-size:26px;padding:2px 8px}
+  .wline input{font-size:22px;height:50px}
+}
 </style>
 </head>
 <body>
@@ -533,7 +542,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.35";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.36";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
