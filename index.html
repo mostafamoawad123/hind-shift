@@ -459,7 +459,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.26";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.27";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -519,11 +519,44 @@ function refreshSession(){
     return session;
   });
 }
+var refreshP = null;
+function doRefresh(){
+  if (refreshP) return refreshP;                 /* طلب تجديد واحد بس في نفس اللحظة */
+  refreshP = refreshSession().then(function(s){ refreshP = null; return s; },
+                                   function(e){ refreshP = null; throw e; });
+  return refreshP;
+}
 function ensureToken(){
   if (tokenFresh()) return Promise.resolve(session);
-  if (session && session.refresh_token) return refreshSession().catch(function(){ return session; });
-  return Promise.resolve(session);
+  if (!session || !session.refresh_token) return Promise.resolve(session);
+  return doRefresh().catch(function(){
+    /* فشل مؤقت (نت أو نت مقطوع): بنحاول تاني بعد لحظة بدل ما نطرده للدخول */
+    return new Promise(function(res){ setTimeout(res, 1500); })
+      .then(function(){ return doRefresh(); })
+      .catch(function(){ return session; });
+  });
 }
+/* أي طلب بيتبعت بالتوكن: لو رجع 401 بنجدد وبنعيده مرة قبل أي كلام عن انتهاء الجلسة */
+function authFetch(url, opt, extra){
+  var send = function(){
+    var o = { method: (opt && opt.method) || "GET", headers: dbHeaders(extra) };
+    if (opt && opt.body != null) o.body = opt.body;
+    return fetch(url, o);
+  };
+  return ensureToken().then(send).then(function(r){
+    if (r.status !== 401 && r.status !== 403) return r;
+    return doRefresh().then(send).catch(function(){ return r; });
+  });
+}
+/* تجديد هادي في الخلفية: قبل الانتهاء بـ 5 دقايق، ولما يرجع للتطبيق أو يرجع النت */
+function keepSessionAlive(){
+  if (!session || !session.refresh_token) return;
+  if (!session.expires_at || (session.expires_at - 300) * 1000 <= Date.now()) doRefresh().catch(function(){});
+}
+setInterval(keepSessionAlive, 60000);
+document.addEventListener("visibilitychange", function(){ if (!document.hidden) keepSessionAlive(); });
+window.addEventListener("focus", keepSessionAlive);
+window.addEventListener("online", keepSessionAlive);
 function signOut(){
   var t = session && session.access_token;
   saveSession(null);
@@ -1294,6 +1327,7 @@ function paperMsg(msg){
 }
 /* الجلسه انتهت: بنرجّعه للدخول بدل ما الحفظ يفشل في السكوت — والكتابه بتفضل على الموبايل */
 function needLogin(){
+  /* بنوصل هنا بس بعد ما التجديد فشل مرتين — آخر حل */
   session = null;
   try { saveSession(null); } catch(e){}
   paperMsg("");
@@ -1332,13 +1366,10 @@ function pushSheet(k){
     updated_at: new Date().toISOString()
   };
   st.sending = true;
-  ensureToken().then(function(){
-    return fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?on_conflict=id", {
+  authFetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?on_conflict=id", {
       method: "POST",
-      headers: dbHeaders({ "Prefer": "resolution=merge-duplicates,return=minimal" }),
       body: JSON.stringify([rec])
-    });
-  }).then(function(r){
+    }, { "Prefer": "resolution=merge-duplicates,return=minimal" }).then(function(r){
     if (r.status === 401 || r.status === 403) throw { auth:true };
     if (!r.ok) throw new Error("http " + r.status);
     st.sending = false;
@@ -1886,7 +1917,10 @@ function checkBuild(auto){
 }
 checkBuild(false);
 load();
-if (loadSession()){ showApp(); loadRemoteList(); loadRemoteCashouts(); } else showLogin();
+if (loadSession()){
+  showApp();
+  ensureToken().then(function(){ loadRemoteList(); loadRemoteCashouts(); });
+} else showLogin();
 var n0 = nowSheet();
 cur.date = n0.date; cur.shift = n0.shift;
 coDate = n0.date;
