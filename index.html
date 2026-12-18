@@ -433,7 +433,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.10";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.11";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1045,6 +1045,9 @@ document.getElementById("btnList").addEventListener("click", function(){
 });
 document.getElementById("btnBack").addEventListener("click", function(){
   if (nav.screen === "list"){ nav.screen = "paper"; nav.mode = "edit"; nav.key = null; render(); return; }
+  persistNow();
+  for (var kk in syncState){ if (syncState[kk].timer){ clearTimeout(syncState[kk].timer); syncState[kk].timer = null; } }
+  for (var k2 in S.sheets){ var sh2 = S.sheets[k2]; if (hasContent(sh2) || (sh2.rev || 0) !== (sh2.sentRev || 0)) pushSheet(k2); }
   nav.screen = "list"; nav.mode = "list"; render(); loadRemoteList(); loadRemoteCashouts();
 });
 document.getElementById("listRows").addEventListener("click", function(e){
@@ -1196,7 +1199,7 @@ function queueSync(k){
   if (!dbReady()) return;
   var st = syncState[k] || (syncState[k] = { sending:false, timer:null, again:false });
   if (st.timer) clearTimeout(st.timer);
-  st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 1200);
+  st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 250);
 }
 function pushSheet(k){
   if (!dbReady()) return;
@@ -1297,8 +1300,27 @@ document.getElementById("instX").addEventListener("click", function(){
   document.getElementById("instBar").hidden = true;
 });
 if ("serviceWorker" in navigator){
+  var hadSW = !!navigator.serviceWorker.controller;
+  var reloadedOnce = false;
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if (!hadSW){ hadSW = true; return; }          /* أول تثبيت: مفيش داعي لعمل ريلود */
+    if (reloadedOnce) return;
+    reloadedOnce = true;
+    location.reload();                            /* نسخه جديده جاهزه: نفتحها لوحدنا */
+  });
   window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js").catch(function(){});
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function(reg){
+      try { reg.update(); } catch(e){}
+      reg.addEventListener("updatefound", function(){
+        var w = reg.installing;
+        if (!w) return;
+        w.addEventListener("statechange", function(){
+          if (w.state === "installed" && navigator.serviceWorker.controller){
+            try { w.postMessage({ type: "SKIP_WAITING" }); } catch(e){}
+          }
+        });
+      });
+    }).catch(function(){});
   });
 }
 
@@ -1641,17 +1663,23 @@ document.getElementById("logoutBtn").addEventListener("click", function(){ signO
 
 /* ====== التشغيل ====== */
 /* لو الصفحه دي نسخه قديمه محفوظه في الكاش، نستبدلها بالنسخه الحاليه */
-(function(){
+function checkBuild(auto){
   if (/[?&]v=/.test(location.search)) return;
   try {
     fetch("index.html?x=" + Date.now(), { cache: "no-store" })
       .then(function(r){ return r.ok ? r.text() : ""; })
       .then(function(t){
         var m = t && t.match(/var BUILD = "([^"]+)"/);
-        if (m && m[1] !== BUILD) location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]));
+        if (!m || m[1] === BUILD) return;
+        if (auto){
+          var busy = document.querySelector("#paper input:focus, #noteInput:focus");
+          if (busy || !document.getElementById("newConfirm").hidden) return;   /* مش بنقطع الكتابه */
+        }
+        location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]));
       }).catch(function(){});
   } catch(e){}
-})();
+}
+checkBuild(false);
 load();
 if (loadSession()) showApp(); else showLogin();
 var n0 = nowSheet();
@@ -1662,7 +1690,11 @@ setTimeout(function(){ if (dbReady()) pushSheet(keyOf(cur.date, cur.shift)); }, 
 window.addEventListener("online", flushAll);
 document.addEventListener("visibilitychange", function(){
   if (document.hidden) persistNow();          /* قفل الشاشة أو الخروج من الصفحه: نحفظ فوراً */
-  else flushAll();
+  else {
+    flushAll();
+    checkBuild(true);                         /* رجع للتطبيق: نتأكد إنه على أحدث نسخه */
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function(r){ if (r) r.update(); }); } catch(e){}
+  }
 });
 window.addEventListener("beforeunload", persistNow);
 </script>
