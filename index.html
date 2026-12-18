@@ -459,7 +459,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.25";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.26";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1792,7 +1792,7 @@ function askZeroMonth(){
     zeroMsg("الشهر ده فاضي أصلاً — مفيش حاجة تتمسح.");
     return;
   }
-  var name = monthLabel(viewMonth).split(" · ")[0];
+  var name = monthLabel(viewMonth);
   document.getElementById("zeroText").textContent =
     "هتمسح كل ورديات ومصاريف " + name + " من على السيرفر نهائيًا. متأكد؟";
   document.getElementById("zeroConfirm").hidden = false;
@@ -1804,7 +1804,7 @@ function doZeroMonth(){
   var m = viewMonth;
   document.getElementById("zeroConfirm").hidden = true;
   if (!m) return;
-  var name = monthLabel(m).split(" · ")[0];
+  var name = monthLabel(m);
   var r = monthRange(m);
   var btn = document.getElementById("monthZeroBtn");
   btn.disabled = true;
