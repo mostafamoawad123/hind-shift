@@ -467,6 +467,38 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .mpdayhead{margin:8px 0 4px}
   .mphead{margin-bottom:6px}
 }
+
+/* ===== الكمبيوتر: الورقة كلها تبان على الشاشه من غير سكرول — نفس الخط ٢٥px ===== */
+@media screen and (min-width:900px){
+  .instbar{display:none}
+  .bar{padding:3px 8px}
+  .paper{padding:5px 10px 6px}
+  .brand{line-height:1.05}
+  .bism{margin:2px 0 0;line-height:1.15}
+  .meta{margin:0 0 2px}
+  .sheet th{padding:3px 4px}
+  #rows td{height:38px;line-height:0}
+  #rows input{height:36px;padding:0 8px;display:block}
+  .gc{height:38px}
+  tfoot td{height:38px;padding:0 6px}
+  .bh{padding:2px 4px}
+  .wline{height:34px}
+  .wline input{height:32px;padding:0 4px}
+  .blocks{margin-top:4px}
+  .closewrap{margin-top:4px}
+  .closebox .ch{padding:2px}
+  .crow{height:34px;padding:0 12px}
+  .block textarea{height:80px;padding:3px 10px}
+  .calcbtn{padding:6px;margin-top:4px}
+  .chip{padding:4px 16px}
+  .seg button{padding:4px 20px}
+  .tab{padding:4px 20px}
+  .savebtn{padding:8px}
+  .clearbtn{padding:8px 16px}
+  .actions{margin-top:5px}
+  .foot{margin-top:3px;padding-top:1px}
+  .lcard{padding:24px 22px}
+}
 </style>
 </head>
 <body>
@@ -635,7 +667,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.42";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.43";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1026,6 +1058,37 @@ function remoteData(payload){
   };
 }
 
+/* ===== ملء الشاشه: الورقة كلها ظاهره من غير سكرول (كمبيوتر بس) ===== */
+var fitK = 1;
+function fitScreen(){
+  var w = document.querySelector('.wrap');
+  if (!w) return;
+  var b = document.body, de = document.documentElement;
+  w.style.transform = ""; w.style.width = "";
+  b.style.height = ""; b.style.overflow = "";
+  if (window.innerWidth < 900) return;
+  var avail = de.clientHeight;
+  var need = w.scrollHeight;
+  if (!need) return;
+  var k = Math.min(1, avail / need);
+  for (var i = 0; i < 5; i++){
+    w.style.width = (100 / k) + "%";
+    w.style.transformOrigin = "top right";
+    w.style.transform = "scale(" + k + ")";
+    var scaled = w.scrollHeight * k;
+    if (scaled <= avail + 1) break;
+    k = Math.max(0.4, k * avail / scaled);
+  }
+  fitK = k;
+  var h = Math.round(w.scrollHeight * k);
+  b.style.height = h + "px";
+  if (h <= avail + 1) b.style.overflow = "hidden";
+}
+var fitT = null;
+function fitSoon(){ if (fitT) clearTimeout(fitT); fitT = setTimeout(function(){ fitT = null; fitScreen(); }, 120); }
+window.addEventListener("resize", fitSoon);
+window.addEventListener("orientationchange", fitSoon);
+
 function render(){
   var paper = document.getElementById("paper");
   var listS = document.getElementById("listScreen");
@@ -1048,6 +1111,7 @@ function render(){
     }
   }
   renderBar();
+  fitScreen();
 }
 
 function renderBar(){
