@@ -433,7 +433,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.11";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.12";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1664,13 +1664,13 @@ document.getElementById("logoutBtn").addEventListener("click", function(){ signO
 /* ====== التشغيل ====== */
 /* لو الصفحه دي نسخه قديمه محفوظه في الكاش، نستبدلها بالنسخه الحاليه */
 function checkBuild(auto){
-  if (/[?&]v=/.test(location.search)) return;
   try {
     fetch("index.html?x=" + Date.now(), { cache: "no-store" })
       .then(function(r){ return r.ok ? r.text() : ""; })
       .then(function(t){
         var m = t && t.match(/var BUILD = "([^"]+)"/);
         if (!m || m[1] === BUILD) return;
+        if (location.search.indexOf("v=" + m[1]) >= 0) return;   /* جربنا النسخه دي بالفعل */
         if (auto){
           var busy = document.querySelector("#paper input:focus, #noteInput:focus");
           if (busy || !document.getElementById("newConfirm").hidden) return;   /* مش بنقطع الكتابه */
