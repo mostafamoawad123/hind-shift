@@ -437,7 +437,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.14";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.15";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1243,6 +1243,15 @@ function paperMsg(msg){
   n.className = "cmsg";
   n.hidden = false;
 }
+/* الجلسه انتهت: بنرجّعه للدخول بدل ما الحفظ يفشل في السكوت — والكتابه بتفضل على الموبايل */
+function needLogin(){
+  session = null;
+  try { saveSession(null); } catch(e){}
+  paperMsg("");
+  showLogin();
+  var e2 = document.getElementById("loginErr");
+  if (e2) e2.textContent = "انتهت الجلسة — سجّل دخول تاني، وكل اللي مكتوب محفوظ على الموبايل";
+}
 function unsentLeft(){
   for (var k in S.sheets){
     var sh = S.sheets[k];
@@ -1260,8 +1269,7 @@ function pushSheet(k){
 
   var body = payloadFor(k);
   if (!body) return;
-  /* لو الورقة اتفرّغت بعد ما كانت اتحفظت: لازم السيرفر يعرف، وإلا الأرقام القديمة تفضل في كل الورديات */
-  if (payloadEmpty(body) && !(sh.sentRev > 0)){ sh.sentRev = sh.rev || 0; persistNow(); return; }
+  /* الورقة لو اتفرّغت، السيرفر لازم يعرف — حتى لو الجهاز ده ماكانش هو اللي حفظها قبل كده */
 
   var rev = sh.rev || 0;
   var rec = {
@@ -1281,13 +1289,15 @@ function pushSheet(k){
       body: JSON.stringify([rec])
     });
   }).then(function(r){
+    if (r.status === 401 || r.status === 403) throw { auth:true };
     if (!r.ok) throw new Error("http " + r.status);
     st.sending = false;
     sh.sentRev = rev; persistNow();
     if (!unsentLeft()) paperMsg("");
     if (st.again){ st.again = false; pushSheet(k); }
-  }).catch(function(){
+  }).catch(function(e){
     st.sending = false;
+    if (e && e.auth){ needLogin(); return; }
     paperMsg("مش قادر أحفظ الوردية على السيرفر دلوقتي — محفوظة على الموبايل وهتتبعت لوحدها");
     if (st.timer) clearTimeout(st.timer);
     st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 20000);
