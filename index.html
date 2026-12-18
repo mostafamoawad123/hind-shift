@@ -160,6 +160,13 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   border:1.5px solid #a8443a;border-radius:3px;background:var(--paper);color:#a8443a;touch-action:manipulation;
 }
 .clearbtn:active{background:#f3e2de}
+.zerowrap{display:flex;justify-content:flex-start;margin-top:16px}
+.zerobtn{
+  font:inherit;font-size:12.5px;padding:7px 12px;border:1px solid #c9a396;border-radius:3px;
+  background:transparent;color:#8a3b2e;touch-action:manipulation;
+}
+.zerobtn:active{background:#f7e8e4}
+.zerobtn[disabled]{opacity:.5}
 .confirmbar{margin-top:8px;background:#fbf3ec;border:1px solid #d8b9a8;border-radius:3px;padding:9px 10px}
 .confirmbar .ctext{font-size:12.5px;line-height:1.7;color:#5a3b2e}
 .confirmbar .crow2{display:flex;gap:8px;margin-top:9px}
@@ -419,6 +426,15 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     <div id="shiftView">
       <div id="mSum" class="msum"></div>
       <div id="listRows"></div>
+      <div class="zerowrap"><button class="zerobtn" id="monthZeroBtn" type="button">تصفير الشهر</button></div>
+      <div class="confirmbar" id="zeroConfirm" hidden>
+        <div class="ctext" id="zeroText"></div>
+        <div class="crow2">
+          <button class="cyes" id="zeroYes" type="button">امسح الشهر</button>
+          <button class="cno" id="zeroNo" type="button">إلغاء</button>
+        </div>
+      </div>
+      <div class="cmsg" id="zeroMsg" hidden></div>
     </div>
     <div id="cashView" hidden>
       <div id="cSum" class="msum"></div>
@@ -443,7 +459,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.24";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.25";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1749,6 +1765,80 @@ function doNewPaper(){
   render();
   saveHint(t.next ? "ورقة فاضية — الوردية القديمة في كل الورديات" : "الورقة اتفرّغت");
 }
+/* ====== تصفير الشهر: مسح كل ورديات ومصاريف الشهر من السيرفر ====== */
+function zeroMsg(msg, ok){
+  var n = document.getElementById("zeroMsg");
+  n.textContent = msg || "";
+  n.className = "cmsg" + (ok ? " ok" : "");
+  n.hidden = !msg;
+}
+function monthRange(m){
+  var y = Number(String(m).slice(0,4)), mo = Number(String(m).slice(5,7));
+  var last = new Date(y, mo, 0).getDate();
+  return { from: m + "-01", to: m + "-" + (last < 10 ? "0" : "") + last };
+}
+function monthHasData(m){
+  var hit = false;
+  (R.list || []).forEach(function(x){ if (x && String(x.date).slice(0,7) === m) hit = true; });
+  (S.cashouts || []).forEach(function(c){ if (c && String(c.date).slice(0,7) === m) hit = true; });
+  for (var k in S.sheets){ if (k.indexOf(m) === 0 && hasContent(S.sheets[k])) hit = true; }
+  return hit;
+}
+function askZeroMonth(){
+  zeroMsg("");
+  document.getElementById("zeroConfirm").hidden = true;
+  if (!viewMonth) return;
+  if (!monthHasData(viewMonth)){
+    zeroMsg("الشهر ده فاضي أصلاً — مفيش حاجة تتمسح.");
+    return;
+  }
+  var name = monthLabel(viewMonth).split(" · ")[0];
+  document.getElementById("zeroText").textContent =
+    "هتمسح كل ورديات ومصاريف " + name + " من على السيرفر نهائيًا. متأكد؟";
+  document.getElementById("zeroConfirm").hidden = false;
+}
+function hideZeroMonth(){
+  document.getElementById("zeroConfirm").hidden = true;
+}
+function doZeroMonth(){
+  var m = viewMonth;
+  document.getElementById("zeroConfirm").hidden = true;
+  if (!m) return;
+  var name = monthLabel(m).split(" · ")[0];
+  var r = monthRange(m);
+  var btn = document.getElementById("monthZeroBtn");
+  btn.disabled = true;
+  zeroMsg("بمسح…", true);
+  var del = function(table){
+    return fetch(SUPABASE_URL + "/rest/v1/" + table + "?date=gte." + r.from + "&date=lte." + r.to,
+      { method: "DELETE", headers: dbHeaders() })
+      .then(function(res){ if (!res.ok) throw new Error("http " + res.status); return true; });
+  };
+  ensureToken()
+    .then(function(){ return del(TABLE); })
+    .then(function(){ return del("cashouts"); })
+    .then(function(){
+      for (var k in S.sheets){ if (k.indexOf(m) === 0) delete S.sheets[k]; }
+      for (var k2 in syncState){
+        if (k2.indexOf(m) === 0 && syncState[k2].timer){ clearTimeout(syncState[k2].timer); syncState[k2].timer = null; }
+      }
+      S.cashouts = (S.cashouts || []).filter(function(c){ return String(c.date).slice(0,7) !== m; });
+      R.list = (R.list || []).filter(function(x){ return String(x.date).slice(0,7) !== m; });
+      persistNow();
+      if (cur && String(cur.date).slice(0,7) === m){ cur.key = null; }
+      renderList();
+      zeroMsg("اتمسح شهر " + name + " من على السيرفر.", true);
+      btn.disabled = false;
+    })
+    .catch(function(ex){
+      zeroMsg("مش قادر أمسح الشهر: " + (ex && ex.message ? ex.message : "حاول تاني"), false);
+      btn.disabled = false;
+    });
+}
+document.getElementById("monthZeroBtn").addEventListener("click", askZeroMonth);
+document.getElementById("zeroYes").addEventListener("click", doZeroMonth);
+document.getElementById("zeroNo").addEventListener("click", hideZeroMonth);
+
 document.getElementById("newPaperBtn").addEventListener("click", askNewPaper);
 document.getElementById("newYes").addEventListener("click", doNewPaper);
 document.getElementById("newNo").addEventListener("click", hideNewConfirm);
