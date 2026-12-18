@@ -443,7 +443,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.23";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.24";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1796,7 +1796,7 @@ function checkBuild(auto){
 }
 checkBuild(false);
 load();
-if (loadSession()) showApp(); else showLogin();
+if (loadSession()){ showApp(); loadRemoteList(); loadRemoteCashouts(); } else showLogin();
 var n0 = nowSheet();
 cur.date = n0.date; cur.shift = n0.shift;
 coDate = n0.date;
