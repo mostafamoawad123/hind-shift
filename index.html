@@ -440,7 +440,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.18";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.19";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -883,7 +883,7 @@ function shiftMonth(ym, delta){
 function renderList(){
   if (!viewMonth) viewMonth = String(cur.date).slice(0, 7);
   document.getElementById("mTitle").textContent = monthLabel(viewMonth);
-  var nowYm = String(cur.date).slice(0, 7);
+  var nowYm = iso(new Date()).slice(0, 7);   /* الشهر الحالي = شهر النهارده */
   document.getElementById("mNowWrap").hidden = (viewMonth === nowYm);
   document.getElementById("tabShifts").className = cashTab === "shifts" ? "tab on" : "tab";
   document.getElementById("tabCash").className = cashTab === "cash" ? "tab on" : "tab";
@@ -1140,7 +1140,7 @@ document.getElementById("mPrev").addEventListener("click", function(){
   viewMonth = shiftMonth(viewMonth || String(cur.date).slice(0,7), -1); renderList();
 });
 document.getElementById("mNow").addEventListener("click", function(){
-  viewMonth = String(cur.date).slice(0, 7); renderList();
+  viewMonth = iso(new Date()).slice(0, 7); renderList();
 });
 document.getElementById("mNext").addEventListener("click", function(){
   viewMonth = shiftMonth(viewMonth || String(cur.date).slice(0,7), 1); renderList();
