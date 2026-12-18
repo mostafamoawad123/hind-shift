@@ -75,13 +75,13 @@ body{
 table.sheet{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
 .sheet col.c1{width:26%}
 .sheet col.c2{width:10%}
-.sheet col.c3{width:31%}
+.sheet col.c3{width:34%}
 .sheet col.c4{width:9%}
-.sheet col.c5{width:13%}
-.sheet col.c6{width:11%}
+.sheet col.c5{width:11%}
+.sheet col.c6{width:10%}
 .sheet th{
   border:1px solid var(--rule);background:var(--head);color:#2a3646;
-  font-size:10.5px;font-weight:700;padding:4px 0;text-align:center;line-height:1.25;
+  font-size:10px;font-weight:700;padding:4px 0;text-align:center;line-height:1.25;
   white-space:nowrap;
 }
 .sheet td{border:1px solid var(--rule-soft);padding:0;height:34px;vertical-align:middle}
@@ -270,7 +270,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
       </thead>
       <tbody id="rows"></tbody>
       <tfoot>
-        <tr><td></td><td class="tot" id="genTotal"></td><td colspan="4"></td></tr>
+        <tr><td></td><td class="tot" id="genTotal"></td><td colspan="3"></td><td class="tot" id="payTotal"></td></tr>
       </tfoot>
     </table>
 
@@ -534,11 +534,12 @@ function recalc(){
 
   var hasCash = String(sh.cash).trim() !== "";
   var gEl = document.getElementById("genTotal");
+  var pEl = document.getElementById("payTotal");
   var eEl = document.getElementById("cExp");
   var tEl = document.getElementById("cTot");
 
   if (!hasCash){
-    gEl.textContent = ""; eEl.textContent = ""; tEl.textContent = "";
+    gEl.textContent = ""; pEl.textContent = ""; eEl.textContent = ""; tEl.textContent = "";
     sh.calcGen = null; sh.calcExp = null; sh.calcTotal = null;
     return;
   }
@@ -546,6 +547,7 @@ function recalc(){
   var total = expenses + num(sh.cash);
   sh.calcGen = gen; sh.calcExp = expenses; sh.calcTotal = total;
   gEl.textContent = fmt(gen);
+  pEl.textContent = fmt(salaries);
   eEl.textContent = fmt(expenses);
   tEl.textContent = fmt(total);
 }
