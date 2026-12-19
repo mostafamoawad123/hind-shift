@@ -525,6 +525,32 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .savebtn{padding:6px}
   .clearbtn{padding:6px 14px}
 }
+
+/* ===== الكمبيوتر: تقفيل الورقيه تحت الملاحظة، عمودين بخط فاصل، وحبر أغمق ===== */
+@media screen and (min-width:900px){
+  .sheet,.bottom,.foot{--pen:#0a0d12;--ink:#0a0d12;--ink-soft:#333a42;--rule:#4e5661;--rule-soft:#9aa2ac}
+  .brand,.bism,.meta .sh{color:#0a0d12}
+  .sheet th,.bh,.closebox .ch,.crow .lbl,.foot{color:#0a0d12}
+  .bottom{display:grid;grid-template-columns:1fr 1fr}
+  .blocks{display:contents}
+  .block{border:1px solid var(--rule);min-width:0}
+  .block+.block{border-right:0}
+  .block:first-child{grid-column:1;grid-row:1/span 3;display:flex;flex-direction:column}
+  .block:nth-child(2){grid-column:2;grid-row:1}
+  #payRows{flex:1 1 auto;display:flex;flex-direction:column}
+  .wline{flex:1 1 auto;min-height:48px;max-height:88px}
+  .block textarea{height:206px}
+  .closewrap{grid-column:2;grid-row:2;margin-top:0;display:block}
+  .calcbtn{grid-column:2;grid-row:3;margin:0;width:100%;border-radius:0;padding:9px}
+  .closebox{position:relative;width:100%;min-width:0;padding:0;display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--rule)}
+  .closebox::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1.5px;background:var(--rule);z-index:1}
+  .closebox .ch{grid-column:1/-1;position:relative;z-index:2;padding:11px 4px 13px;font-size:15px}
+  .crow{display:contents}
+  .crow .lbl{grid-column:1;display:flex;align-items:center;justify-content:center;min-height:62px;font-size:17px;border-top:1px solid var(--rule-soft)}
+  .crow .val{grid-column:2;display:flex;align-items:center;justify-content:center;min-height:62px;font-size:19px;text-align:center;border-top:1px solid var(--rule-soft)}
+  .crow input{grid-column:2;height:100%;width:100%;min-height:62px;text-align:center;font-size:19px;border:0;border-top:1px solid var(--rule-soft);padding:0 8px}
+  .ch + .crow .lbl,.ch + .crow .val{border-top:0}
+}
 </style>
 </head>
 <body>
@@ -593,6 +619,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
       </tfoot>
     </table>
 
+    <div class="bottom">
     <div class="blocks">
       <div class="block">
         <div class="bh" id="hPayroll">سحب العمال</div>
@@ -614,6 +641,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     </div>
 
     <button class="calcbtn" id="calcBtn" type="button">احسب</button>
+    </div>
 
     <div class="foot" id="hOpenLine">الفتح تم بالتقفيل</div>
   </div>
@@ -693,7 +721,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.45";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.46";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1000,8 +1028,8 @@ function renderPaper(data){
 
   var tb = document.getElementById("rows");
   tb.innerHTML = "";
-  /* على الكمبيوتر بنعرض ١٠ سطور فاضيه بس (والمليان كله) عشان الورقة تدخل الشاشه */
-  var minRows = (window.innerWidth >= 900) ? 10 : 14;
+  /* على الكمبيوتر بنعرض ٨ سطور فاضيه بس (والمليان كله) عشان الورقة تدخل الشاشه */
+  var minRows = (window.innerWidth >= 900) ? 8 : 14;
   var lastFilled = -1;
   for (var f = 0; f < data.rows.length; f++) if (rowFilled(data.rows[f])) lastFilled = f;
   var shown = Math.max(minRows, lastFilled + 2);
