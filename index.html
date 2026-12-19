@@ -739,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-19.57";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-19.58";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1334,7 +1334,7 @@ function render(){
       var ek = keyOf(cur.date, cur.shift);
       if (hasContent(S.sheets[ek])) renderPaper(localData(ek));
       else if (adoptRemote(ek)) renderPaper(localData(ek));
-      else renderPaper(blankPaper(ek));
+      else { renderPaper(blankPaper(ek)); paperMsg("بنجيب الوردية من السيرفر…"); }
       loadRemoteShift(ek);
     }
   }
@@ -1602,9 +1602,8 @@ function syncCashouts(){
 }
 function loadRemoteCashouts(){
   if (!dbReady()) return;
-  ensureToken().then(function(){
-    return fetch(SUPABASE_URL + "/rest/v1/cashouts?select=*&order=date.desc", { headers: dbHeaders() });
-  }).then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+  dbGet("/rest/v1/cashouts?select=*&order=date.desc")
+    .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(rows){
       if (!Array.isArray(rows)) return;
       var byId = {};
@@ -1915,9 +1914,8 @@ function flushAll(){
 
 function loadRemoteList(){
   if (!dbReady()){ R.err = true; if (nav.screen === "list") renderList(); return; }
-  ensureToken().then(function(){
-    return fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=id,date,shift,cash,expenses,total,rows,workers,note&order=date.desc", { headers: dbHeaders() });
-  }).then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+  dbGet("/rest/v1/" + TABLE + "?select=id,date,shift,cash,expenses,total,rows,workers,note&order=date.desc")
+    .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(rows){
       R.list = rows || []; R.err = false;
       /* أي وردية اتشالت أو اتفرّغت على السيرفر لازم تختفي من كل الأجهزه — حتى لو فيه نسخه قديمه على الموبايل */
@@ -1963,6 +1961,22 @@ function sameAsRemote(k, r){
   var z = JSON.stringify({ r:(r.rows || []), w:(r.workers || []), c:(r.cash === null || r.cash === undefined ? "" : String(r.cash)), n:String(r.note || "") });
   return a === z;
 }
+/* طلب قراءه من السيرفر: بيجدّد الجلسة لو لازم، ولو الجلسه ميتة بيرجعّه للدخول بدل شاشه فاضيه */
+function dbGet(path){
+  var go = function(){
+    return ensureToken().then(function(){
+      return fetch(SUPABASE_URL + path, { headers: dbHeaders() });
+    });
+  };
+  return go().then(function(r){
+    if (r.status !== 401) return r;
+    return doRefresh().then(go).catch(function(e){
+      if (isDeadToken(e)) needLogin();
+      throw e;
+    });
+  });
+}
+
 /* ورقة فاضية بالتاريخ والوردية بس */
 function blankPaper(k){
   return { date: splitKey(k).date, shift: splitKey(k).shift,
@@ -1982,9 +1996,8 @@ function hasUnsent(k){
 }
 function loadRemoteShift(k){
   if (!dbReady()) return;
-  ensureToken().then(function(){
-    return fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?id=eq." + encodeURIComponent(k) + "&select=*", { headers: dbHeaders() });
-  }).then(function(r){ return r.json(); })
+  dbGet("/rest/v1/" + TABLE + "?id=eq." + encodeURIComponent(k) + "&select=*")
+    .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(rows){
       var busy = document.querySelector("#paper input:focus, #noteInput:focus");
       if (rows && rows.length){
@@ -2005,6 +2018,7 @@ function loadRemoteShift(k){
         /* مش موجوده على السيرفر: نسخه الجهاز القديمه مبتفضلش */
         var sh = S.sheets[k];
         if (sh && !hasUnsent(k) && (sh.sentRev || 0) > 0){ delete S.sheets[k]; persistNow(); renderPaper(blankPaper(k)); }
+        paperMsg("");
       }
     }).catch(function(){
       /* مقدرناش نجيب من السيرفر: نقول له بدل ما الورقة تفضل فاضية من غير سبب */
