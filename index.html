@@ -739,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.51";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.52";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -945,7 +945,8 @@ function showLogin(){
 function showApp(){
   document.getElementById("loginScreen").hidden = true;
   document.getElementById("app").hidden = false;
-  if (isManager()){ nav.screen = "list"; nav.mode = "list"; nav.key = null; }
+  /* المدير بيشوف نفس شاشه الورقه — بس للقراءه */
+  if (isManager()){ nav.screen = "paper"; nav.mode = "view"; nav.key = keyOf(cur.date, cur.shift); }
   applyRole();
 }
 /* ====== المدير: متابعة فقط ====== */
@@ -966,7 +967,7 @@ function applyRole(){
   var cb = document.getElementById("coBox");
   if (cb) cb.hidden = m;
   var cc = document.getElementById("calcBtn");
-  if (cc) cc.hidden = m;
+  if (cc){ cc.hidden = false; cc.disabled = m; }
 }
 var KEY = "shiftbook.paper.v1";
 var ROWS_MIN = 14, PAY_MIN = 4, WD_MIN = 3;
@@ -1280,7 +1281,21 @@ function render(){
     renderList();
   } else {
     listS.hidden = true; paper.hidden = false;
-    if (nav.mode === "view"){
+    if (isManager()){
+      /* نفس الورقه بالظبط، بس من السيرفر وللقراءه فقط */
+      nav.mode = "view";
+      nav.key = keyOf(cur.date, cur.shift);
+      var mk = nav.key;
+      if (R.detail[mk]) renderPaper(remoteData(R.detail[mk]));
+      else if (hasContent(S.sheets[mk])) renderPaper(localData(mk));
+      else {
+        renderPaper({ date: splitKey(mk).date, shift: splitKey(mk).shift,
+                      rows: [blankRow(),blankRow(),blankRow(),blankRow(),blankRow(),blankRow()],
+                      pay: [blankPay(),blankPay()], wd: [blankWd(),blankWd()],
+                      cash:"", note:"", exp:null, total:null, gen:null });
+        loadRemoteShift(mk);
+      }
+    } else if (nav.mode === "view"){
       var local = S.sheets[nav.key];
       if (hasContent(local)) renderPaper(localData(nav.key));
       else if (R.detail[nav.key]) renderPaper(remoteData(R.detail[nav.key]));
@@ -1297,14 +1312,16 @@ function render(){
 }
 
 function renderBar(){
-  var edit = (nav.screen === "paper" && nav.mode === "edit") && !isManager();
+  var mgr = isManager();
+  var edit = (nav.screen === "paper" && nav.mode === "edit") && !mgr;
   var paperView = (nav.screen === "paper" && nav.mode === "view");
-  document.getElementById("btnList").hidden = !edit;
-  document.getElementById("btnBack").hidden = edit || (isManager() && nav.screen === "list");
-  document.getElementById("segShift").hidden = !edit;
-  document.getElementById("dateBtn").hidden = !edit;
+  var browse = edit || (mgr && nav.screen === "paper");
+  document.getElementById("btnList").hidden = !(edit || mgr);
+  document.getElementById("btnBack").hidden = !(paperView || (mgr && nav.screen === "list"));
+  document.getElementById("segShift").hidden = !browse;
+  document.getElementById("dateBtn").hidden = !browse;
   /* المدير: مفيش أي زرار تعديل — بس شير الورقة */
-  document.getElementById("paperActions").hidden = !(edit || (isManager() && paperView));
+  document.getElementById("paperActions").hidden = !(edit || (mgr && paperView));
   if (!edit){ hideNewConfirm(); document.getElementById("saveHint").hidden = true; }
   applyRole();
 }
@@ -1601,7 +1618,12 @@ document.getElementById("btnList").addEventListener("click", function(){
   if (session) { loadRemoteList(); loadRemoteCashouts(); }
 });
 document.getElementById("btnBack").addEventListener("click", function(){
-  if (nav.screen === "list"){ nav.screen = "paper"; nav.mode = "edit"; nav.key = null; render(); return; }
+  if (nav.screen === "list"){
+    nav.screen = "paper";
+    nav.mode = isManager() ? "view" : "edit";
+    nav.key = isManager() ? keyOf(cur.date, cur.shift) : null;
+    render(); return;
+  }
   persistNow();
   for (var kk in syncState){ if (syncState[kk].timer){ clearTimeout(syncState[kk].timer); syncState[kk].timer = null; } }
   for (var k2 in S.sheets){ var sh2 = S.sheets[k2]; if (hasContent(sh2) || (sh2.rev || 0) !== (sh2.sentRev || 0)) pushSheet(k2); }
@@ -1669,7 +1691,7 @@ document.addEventListener("input", function(e){
   if (!t || !t.getAttribute) return;
   var kind = t.getAttribute("data-k");
   if (!kind) return;
-  if (nav.mode !== "edit") return;
+  if (nav.mode !== "edit" || isManager()) return;
   var f = t.getAttribute("data-f");
   var i = parseInt(t.getAttribute("data-i"), 10) || 0;
   var sh = sheet();
