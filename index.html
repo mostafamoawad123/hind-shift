@@ -550,6 +550,16 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .crow input{grid-column:2;height:100%;width:100%;min-height:66px;text-align:center;font-size:19px;border:0;border-top:1px solid var(--rule-soft);padding:0 8px}
   .ch + .crow .lbl,.ch + .crow .val{border-top:0}
 }
+
+/* ===== الأرقام إنجليزي وأكبر سنة بسيطة ===== */
+.sheet input{font-size:15px}
+.tot{font-size:15px}
+.crow .val,.crow input{font-size:16px}
+.wline input{font-size:14px}
+@media screen and (min-width:900px){
+  .wrap input[data-f="price"], .wrap input[data-f="pay"], .wrap input[data-f="cash"],
+  .wrap #genTotal, .wrap #payTotal, .wrap #cExp, .wrap #cTot{font-size:27px !important}
+}
 </style>
 </head>
 <body>
@@ -576,7 +586,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
       <button type="button" data-shift="نهار" id="shDay">نهار</button>
       <button type="button" data-shift="ليل" id="shNight">ليل</button>
     </div>
-    <button class="chip" id="dateBtn" type="button">١٥/١٢</button>
+    <button class="chip" id="dateBtn" type="button">15/12</button>
   </div>
   <div class="mgrnote" id="mgrNote" hidden>حساب المدير — متابعة فقط</div>
   <input type="date" id="dp" class="dphide">
@@ -720,7 +730,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.48";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.49";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -975,7 +985,8 @@ var cashTab = "shifts";
 var coDate = "";
 
 /* ====== أدوات ====== */
-function toAr(s){ return String(s).replace(/[0-9]/g, function(d){ return AR[+d]; }); }
+/* الأرقام على الورقه إنجليزي: toAr بقت بتحوّل لأرقام إنجليزي (والعربي بيتقبل في الكتابه) */
+function toAr(s){ return toEn(String(s)); }
 function toEn(s){
   return String(s)
     .replace(/[٠-٩]/g, function(d){ return String(AR.indexOf(d)); })
@@ -1651,6 +1662,12 @@ document.addEventListener("input", function(e){
   var i = parseInt(t.getAttribute("data-i"), 10) || 0;
   var sh = sheet();
   var v = t.value;
+
+  /* خانات الحضور والانصراف: الأرقام العربي بتتحول إنجليزي زي باقي الخانات */
+  if (f === "inn" || f === "out"){
+    var vEn = toEn(v);
+    if (vEn !== v){ t.value = vEn; v = vEn; }
+  }
 
   if (NUMF[f]){
     var d = digits(v);
