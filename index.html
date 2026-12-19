@@ -720,14 +720,26 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.47";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.48";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
 
 /* ====== الدخول ====== */
 var SESSION_KEY = "shiftbook.session.v1";
+var AUTHLOG_KEY = "shiftbook.authlog.v1";
 var session = null;
+/* سجل صغير للتشخيص: آخر أحداث الدخول/التجديد — مش بيبان للمستخدم */
+function authLog(ev, x){
+  try{
+    var a = [];
+    try { a = JSON.parse(localStorage.getItem(AUTHLOG_KEY) || "[]"); } catch(e){ a = []; }
+    if (!(a instanceof Array)) a = [];
+    a.push({ t: new Date().toISOString(), ev: String(ev), x: String(x == null ? "" : x) });
+    if (a.length > 25) a = a.slice(-25);
+    localStorage.setItem(AUTHLOG_KEY, JSON.stringify(a));
+  }catch(e){}
+}
 function loadSession(){
   try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch(e){ session = null; }
   return session;
@@ -736,8 +748,37 @@ function saveSession(v){
   session = v;
   try { if (v) localStorage.setItem(SESSION_KEY, JSON.stringify(v)); else localStorage.removeItem(SESSION_KEY); } catch(e){}
 }
+/* لو الساعه مش مظبوطه على الجهاز: بنحسب وقت السيرفر من التوكن نفسه */
+function jwtExp(t){
+  try{
+    var p = String(t || "").split(".")[1];
+    if (!p) return 0;
+    p = p.replace(/-/g, "+").replace(/_/g, "/");
+    while (p.length % 4) p += "=";
+    var j = JSON.parse(atob(p));
+    return (j && j.exp) ? j.exp : 0;
+  }catch(e){ return 0; }
+}
+function nowSrv(){ return Math.floor(Date.now()/1000) + (session && typeof session.skew === "number" ? session.skew : 0); }
+function expOf(s){
+  if (!s) return 0;
+  return s.exp_srv || jwtExp(s.access_token) || s.expires_at || 0;
+}
 function tokenFresh(){
-  return !!(session && session.access_token && session.expires_at && (session.expires_at - 120) > Math.floor(Date.now()/1000));
+  if (!(session && session.access_token)) return false;
+  var exp = expOf(session);
+  return !!exp && (exp - 90) > nowSrv();
+}
+/* تاب تاني أو PWA جدّد التوكن قبلي — بناخد نسخته بدل ما أحرق توكن قديم */
+function adoptStored(){
+  var s2 = null;
+  try { s2 = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch(e){ return false; }
+  if (!s2 || !s2.refresh_token || !s2.access_token) return false;
+  if (session && s2.access_token === session.access_token) return false;
+  if (session && expOf(s2) < expOf(session) && s2.refresh_token === session.refresh_token) return false;
+  session = s2;
+  authLog("adopt", "exp_in=" + (expOf(s2) - nowSrv()));
+  return true;
 }
 function signIn(email, pass){
   return fetch(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
@@ -751,73 +792,124 @@ function signIn(email, pass){
       var msg = (res.d && (res.d.error_description || res.d.msg || res.d.message)) || "بيانات الدخول غلط";
       throw new Error(msg);
     }
+    var exp = jwtExp(res.d.access_token);
+    var srvNow = exp ? exp - (res.d.expires_in || 3600) : Math.floor(Date.now()/1000);
     saveSession({
       access_token: res.d.access_token,
       refresh_token: res.d.refresh_token,
       expires_at: Math.floor(Date.now()/1000) + (res.d.expires_in || 3600),
+      exp_srv: exp || (Math.floor(Date.now()/1000) + (res.d.expires_in || 3600)),
+      skew: srvNow - Math.floor(Date.now()/1000),
       email: (res.d.user && res.d.user.email) || email
     });
+    authLog("signin", (res.d.user && res.d.user.email) || email);
     return session;
   });
 }
-function refreshSession(){
-  if (!session || !session.refresh_token) return Promise.reject(new Error("no refresh token"));
-  var rt = session.refresh_token;
+function refreshSession(useRt){
+  var use = useRt || (session && session.refresh_token);
+  if (!use) return Promise.reject({ code: "no_refresh", transient: false });
   return fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
     method: "POST",
     headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: rt })
+    body: JSON.stringify({ refresh_token: use })
   }).then(function(r){
-    if (!r.ok) throw new Error("refresh failed");
-    return r.json();
+    return r.json().catch(function(){ return {}; }).then(function(d){
+      if (!r.ok){
+        var code = String((d && (d.error || d.error_code || d.msg)) || ("http_" + r.status));
+        throw { code: code, status: r.status,
+                transient: (r.status >= 500 || r.status === 429 || r.status === 408 || r.status === 0) };
+      }
+      return d;
+    });
   }).then(function(d){
+    if (!d || !d.access_token) throw { code: "empty", transient: true };
+    var exp = jwtExp(d.access_token);
+    var srvNow = exp ? exp - (d.expires_in || 3600) : Math.floor(Date.now()/1000);
     saveSession({
       access_token: d.access_token,
-      refresh_token: d.refresh_token || rt,
+      refresh_token: d.refresh_token || use,
       expires_at: Math.floor(Date.now()/1000) + (d.expires_in || 3600),
-      email: session ? session.email : ""
+      exp_srv: exp || (Math.floor(Date.now()/1000) + (d.expires_in || 3600)),
+      skew: srvNow - Math.floor(Date.now()/1000),
+      email: (d.user && d.user.email) || (session && session.email) || ""
     });
+    authLog("refresh-ok", "skew=" + (srvNow - Math.floor(Date.now()/1000)));
     return session;
   });
 }
-var refreshP = null;
+/* قفل بين التابات: تاب واحد بس اللي بيجدد، والباقي بياخد النتيجه من التخزين */
+function withRefreshLock(fn){
+  if (navigator.locks && navigator.locks.request){
+    return navigator.locks.request("shiftbook-refresh", { mode: "exclusive" }, function(){ return fn(); });
+  }
+  return fn();
+}
+var refreshP = null, lastRefreshErr = null;
 function doRefresh(){
   if (refreshP) return refreshP;                 /* طلب تجديد واحد بس في نفس اللحظة */
-  refreshP = refreshSession().then(function(s){ refreshP = null; return s; },
-                                   function(e){ refreshP = null; throw e; });
+  refreshP = withRefreshLock(function(){
+    if (adoptStored() && tokenFresh()) return session;   /* حد تاني كان أسرع */
+    return refreshSession();
+  }).then(function(s){ refreshP = null; lastRefreshErr = null; return s; },
+          function(e){ refreshP = null; lastRefreshErr = e || { code: "unknown" }; authLog("refresh-fail", (e && e.code) || "unknown"); throw e; });
   return refreshP;
+}
+function isDeadToken(e){
+  var c = String((e && e.code) || "").toLowerCase();
+  return /invalid_grant|invalid_refresh|refresh_token_not_found|session_not_found|user_not_found/.test(c);
 }
 function ensureToken(){
   if (tokenFresh()) return Promise.resolve(session);
   if (!session || !session.refresh_token) return Promise.resolve(session);
-  return doRefresh().catch(function(){
-    /* فشل مؤقت (نت أو نت مقطوع): بنحاول تاني بعد لحظة بدل ما نطرده للدخول */
-    return new Promise(function(res){ setTimeout(res, 1500); })
-      .then(function(){ return doRefresh(); })
-      .catch(function(){ return session; });
-  });
+  var attempt = function(n){
+    return doRefresh().catch(function(e){
+      if (n < 2 && e && e.transient){
+        return new Promise(function(res){ setTimeout(res, 800 * (n + 1)); }).then(function(){ return attempt(n + 1); });
+      }
+      /* invalid_grant ساعات معناها إن تاب تاني جدّد قبلي — بنقرا التخزين ونجرب تاني */
+      if (n < 2 && adoptStored()) return attempt(n + 1);
+      throw e;
+    });
+  };
+  return attempt(0).catch(function(){ return session; });
 }
-/* أي طلب بيتبعت بالتوكن: لو رجع 401 بنجدد وبنعيده مرة قبل أي كلام عن انتهاء الجلسة */
+/* أي طلب بيتبعت بالتوكن: 401 بنجدد ونعيده (مرتين) قبل أي كلام عن انتهاء الجلسة */
 function authFetch(url, opt, extra){
+  var tries = 0;
   var send = function(){
     var o = { method: (opt && opt.method) || "GET", headers: dbHeaders(extra) };
     if (opt && opt.body != null) o.body = opt.body;
     return fetch(url, o);
   };
-  return ensureToken().then(send).then(function(r){
-    if (r.status !== 401 && r.status !== 403) return r;
-    return doRefresh().then(send).catch(function(){ return r; });
-  });
+  var go = function(){
+    return ensureToken().then(send).then(function(r){
+      if (r.status !== 401 || tries >= 2) return r;
+      tries++;
+      return doRefresh().catch(function(){ return null; }).then(function(s){
+        if (!s) return r;
+        return go();
+      });
+    });
+  };
+  return go();
 }
-/* تجديد هادي في الخلفية: قبل الانتهاء بـ 5 دقايق، ولما يرجع للتطبيق أو يرجع النت */
+/* تجديد هادي في الخلفية: بس والتطبيق قدام المستخدم، وقبل الانتهاء بـ ٥ دقايق */
+var lastKeep = 0;
 function keepSessionAlive(){
   if (!session || !session.refresh_token) return;
-  if (!session.expires_at || (session.expires_at - 300) * 1000 <= Date.now()) doRefresh().catch(function(){});
+  if (document.visibilityState && document.visibilityState !== "visible") return;
+  if (Date.now() - lastKeep < 45000) return;
+  lastKeep = Date.now();
+  if (!tokenFresh() || (expOf(session) - nowSrv()) < 300) doRefresh().catch(function(){});
 }
 setInterval(keepSessionAlive, 60000);
 document.addEventListener("visibilitychange", function(){ if (!document.hidden) keepSessionAlive(); });
 window.addEventListener("focus", keepSessionAlive);
 window.addEventListener("online", keepSessionAlive);
+window.addEventListener("storage", function(e){
+  if (e && e.key === SESSION_KEY && e.newValue) adoptStored();
+});
 function signOut(){
   var t = session && session.access_token;
   saveSession(null);
@@ -1653,6 +1745,7 @@ function paperMsg(msg){
 /* الجلسه انتهت: بنرجّعه للدخول بدل ما الحفظ يفشل في السكوت — والكتابه بتفضل على الموبايل */
 function needLogin(){
   /* بنوصل هنا بس بعد ما التجديد فشل مرتين — آخر حل */
+  authLog("need-login", (lastRefreshErr && lastRefreshErr.code) || "");
   session = null;
   try { saveSession(null); } catch(e){}
   paperMsg("");
@@ -1696,7 +1789,7 @@ function pushSheet(k){
       method: "POST",
       body: JSON.stringify([rec])
     }, { "Prefer": "resolution=merge-duplicates,return=minimal" }).then(function(r){
-    if (r.status === 401 || r.status === 403) throw { auth:true };
+    if (r.status === 401) throw { auth:true };
     if (!r.ok) throw new Error("http " + r.status);
     st.sending = false;
     sh.sentRev = rev; persistNow();
@@ -1704,7 +1797,24 @@ function pushSheet(k){
     if (st.again){ st.again = false; pushSheet(k); }
   }).catch(function(e){
     st.sending = false;
-    if (e && e.auth){ needLogin(); return; }
+    if (e && e.auth){
+      /* جلسة؟ بنجرب تجديد أخير قبل شاشة الدخول — والكتابه بتفضل محفوظه على الجهاز */
+      doRefresh().then(function(){
+        st.sending = false;
+        if (st.timer) clearTimeout(st.timer);
+        st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 800);
+      }, function(err){
+        st.sending = false;
+        if (isDeadToken(err)){
+          needLogin();
+        } else {
+          paperMsg("مش قادر أوصل للسيرفر دلوقتي — الشغل محفوظ على الجهاز وهيتزامن لوحده");
+          if (st.timer) clearTimeout(st.timer);
+          st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 20000);
+        }
+      });
+      return;
+    }
     paperMsg("مش قادر أحفظ الوردية على السيرفر دلوقتي — محفوظة على الموبايل وهتتبعت لوحدها");
     if (st.timer) clearTimeout(st.timer);
     st.timer = setTimeout(function(){ st.timer = null; pushSheet(k); }, 20000);
