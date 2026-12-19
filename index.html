@@ -745,7 +745,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-19.59";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-19.60";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1847,7 +1847,7 @@ function needLogin(){
   paperMsg("");
   showLogin();
   var e2 = document.getElementById("loginErr");
-  if (e2) e2.textContent = "انتهت الجلسة — سجّل دخول تاني، وكل اللي مكتوب محفوظ على الموبايل";
+  if (e2) e2.textContent = "محتاج تدخل تاني مرة واحدة — بيانات المتصفح اتشالت أو الباسورد اتغير. كل اللي مكتوب محفوظ";
 }
 function unsentLeft(){
   for (var k in S.sheets){
@@ -1974,19 +1974,25 @@ function sameAsRemote(k, r){
   var z = JSON.stringify({ r:(r.rows || []), w:(r.workers || []), c:(r.cash === null || r.cash === undefined ? "" : String(r.cash)), n:String(r.note || "") });
   return a === z;
 }
-/* طلب قراءه من السيرفر: بيجدّد الجلسة لو لازم، ولو الجلسه ميتة بيرجعّه للدخول بدل شاشه فاضيه */
+/* طلب قراءه من السيرفر: لو الجلسه مش مقبوله بيجدد بهدوء ويعيد، ومش بيطلع له أي كلام */
 function dbGet(path){
   var go = function(){
     return ensureToken().then(function(){
       return fetch(SUPABASE_URL + path, { headers: dbHeaders() });
     });
   };
-  return go().then(function(r){
-    if (r.status !== 401) return r;
-    return doRefresh().then(go).catch(function(e){
-      if (isDeadToken(e)) needLogin();
-      throw e;
+  var retry = function(n){
+    return go().then(function(r){
+      if (r.status !== 401 || n >= 2) return r;
+      return doRefresh().catch(function(){ adoptStored(); })
+        .then(function(){ return new Promise(function(res){ setTimeout(res, 400 * (n + 1)); }); })
+        .then(function(){ return retry(n + 1); });
     });
+  };
+  return retry(0).then(function(r){
+    /* بعد محاولتين تجديد بهدوء ولسه مرفوض: ساعتها بس بنطلب دخول تاني */
+    if (r.status === 401) needLogin();
+    return r;
   });
 }
 
@@ -2622,7 +2628,7 @@ checkBuild(false);
 load();
 if (loadSession()){
   showApp();
-  ensureToken().then(function(){ loadRemoteList(); loadRemoteCashouts(); });
+  ensureToken().then(function(){ keepSessionAlive(); loadRemoteList(); loadRemoteCashouts(); });
 } else showLogin();
 var n0 = nowSheet();
 cur.date = n0.date; cur.shift = n0.shift;
