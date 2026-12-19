@@ -739,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.54";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-19.55";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1233,6 +1233,29 @@ function remoteData(payload){
   };
 }
 
+/* بناخد الوردية من السيرفر ونحطها على الجهاز — عشان الورقة تتفتح بسطورها الحقيقيه على أي جهاز */
+function adoptRemote(k){
+  var p = R.detail[k];
+  if (!p) return false;
+  var sh = sheetFor(k);
+  var rows = (p.rows || []).map(function(r){ return { item:r[0]||"", price:r[1]||"", name:r[2]||"", inn:r[3]||"", out:r[4]||"", pay:r[5]||"" }; });
+  padTo(rows, ROWS_MIN, blankRow);
+  var pay = (p.workers || []).map(function(w){ return { name:w[0]||"", amt:w[1]||"" }; });
+  padTo(pay, PAY_MIN, blankPay);
+  var wd = (p.withdraws || []).map(function(w){ return { t:w[0]||"", a:w[1]||"" }; });
+  padTo(wd, WD_MIN, blankWd);
+  var f = shiftFigures(p.rows, p.workers, p.cash, p.note);
+  sh.rows = rows; sh.pay = pay; sh.wd = wd;
+  sh.cash = (p.cash === null || p.cash === undefined) ? "" : String(p.cash);
+  sh.note = p.note || "";
+  sh.calcGen = f.gen; sh.calcExp = f.expenses; sh.calcTotal = f.total;
+  sh.cleared = false;
+  sh.had = !f.empty;
+  sh.rev = 1; sh.sentRev = 1;      /* جت من السيرفر — مش محتاجه تتبعت تاني */
+  persistNow();
+  return true;
+}
+
 /* ===== ملء الشاشه: الورقة كلها ظاهره من غير سكرول (كمبيوتر بس) ===== */
 var fitK = 1;
 function fitScreen(){
@@ -1307,7 +1330,17 @@ function render(){
                          pay: [blankPay(),blankPay()], wd: [blankWd(),blankWd()],
                          cash:"", note:"", exp:null, total:null, gen:null });
     } else {
-      renderPaper(localData(keyOf(cur.date, cur.shift)));
+      /* ورقة التعديل: لو مفيش حاجه على الجهاز، بنجيب الوردية من السيرفر ونفتحها بسطورها */
+      var ek = keyOf(cur.date, cur.shift);
+      if (hasContent(S.sheets[ek])) renderPaper(localData(ek));
+      else if (adoptRemote(ek)) renderPaper(localData(ek));
+      else {
+        renderPaper({ date: splitKey(ek).date, shift: splitKey(ek).shift,
+                      rows: [blankRow(),blankRow(),blankRow(),blankRow(),blankRow(),blankRow()],
+                      pay: [blankPay(),blankPay()], wd: [blankWd(),blankWd()],
+                      cash:"", note:"", exp:null, total:null, gen:null });
+        loadRemoteShift(ek);
+      }
     }
   }
   renderBar();
@@ -1927,6 +1960,10 @@ function loadRemoteShift(k){
           total: row.total, note: row.note
         };
         if (nav.screen === "paper" && nav.mode === "view" && nav.key === k) renderPaper(remoteData(R.detail[k]));
+        /* ولو الورقة مفتوحة للتعديل على نفس الوردية: نفتحها بسطور السيرفر لو الجهاز فاضي */
+        if (nav.screen === "paper" && nav.mode === "edit" && !isManager() && keyOf(cur.date, cur.shift) === k){
+          if (!hasContent(S.sheets[k]) && adoptRemote(k)) renderPaper(localData(k));
+        }
       }
     }).catch(function(){});
 }
