@@ -1,11 +1,14 @@
 /* نسخة الكاش بتتغير مع كل تحديث — والكاش القديم بيتشال لوحده */
-var CACHE = "shiftbook-v3";
+var CACHE = "shiftbook-v4";
 var ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", function(e){
+  /* كل ملف لوحده: لو واحد منهم مش موجود، التحديث مايقفش */
   e.waitUntil(
     caches.open(CACHE)
-      .then(function(c){ return c.addAll(ASSETS); })
+      .then(function(c){
+        return Promise.all(ASSETS.map(function(a){ return c.add(a).catch(function(){}); }));
+      })
       .then(function(){ return self.skipWaiting(); })
   );
 });
