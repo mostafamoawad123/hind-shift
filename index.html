@@ -745,7 +745,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-19.61";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-19.62";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1086,7 +1086,7 @@ function rowFilled(r){ return !!(r.item || r.price || r.name || r.inn || r.out |
 function payFilled(p){ return !!(p.name || p.amt); }
 function wdFilled(w){ return !!(w.t || w.a); }
 function hasContent(sh){
-  return !!(sh && (num(sh.cash) || sh.note || (sh.rows||[]).some(rowFilled) || (sh.pay||[]).some(payFilled) || (sh.wd||[]).some(wdFilled)));
+  return !!(sh && (num(sh.cash) || sh.note || String(sh.money || "").trim() || (sh.rows||[]).some(rowFilled) || (sh.pay||[]).some(payFilled) || (sh.wd||[]).some(wdFilled)));
 }
 
 /* ====== بناء الورقة ====== */
@@ -1266,7 +1266,7 @@ function adoptRemote(k){
   sh.money = p.money || "";
   sh.calcGen = f.gen; sh.calcExp = f.expenses; sh.calcTotal = f.total;
   sh.cleared = false;
-  sh.had = !f.empty;
+  sh.had = !f.empty || !!String(p.money || "").trim();
   sh.rev = 1; sh.sentRev = 1;      /* جت من السيرفر — مش محتاجه تتبعت تاني */
   persistNow();
   return true;
@@ -1824,7 +1824,7 @@ function payloadFor(k){
   };
 }
 function payloadEmpty(b){
-  return !b.rows.length && !b.workers.length && b.cash === "" && !b.note;
+  return !b.rows.length && !b.workers.length && b.cash === "" && !b.note && !String(b.money || "").trim();
 }
 
 var syncState = {};
@@ -1950,7 +1950,7 @@ function loadRemoteList(){
         if (!r || !r.date) return;
         var kk = keyOf(r.date, r.shift);
         seen[kk] = 1;
-        if (shiftFigures(r.rows, r.workers, r.cash, r.note).empty) blank[kk] = 1;
+        if (shiftFigures(r.rows, r.workers, r.cash, r.note).empty && !String(r.money || "").trim()) blank[kk] = 1;
       });
       var dropped = false;
       for (var k in S.sheets){
@@ -1971,7 +1971,7 @@ function loadRemoteList(){
         if (hasUnsent(kk)) return;
         var loc = S.sheets[kk];
         if (loc && hasContent(loc) && sameAsRemote(kk, r)) return;
-        if (!(loc && hasContent(loc)) && shiftFigures(r.rows, r.workers, r.cash, r.note).empty) return;
+        if (!(loc && hasContent(loc)) && shiftFigures(r.rows, r.workers, r.cash, r.note).empty && !String(r.money || "").trim()) return;
         if (adoptRemote(kk)) swapped = true;
       });
       if (swapped) persistNow();
