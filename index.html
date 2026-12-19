@@ -739,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-19.56";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-19.57";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -2000,13 +2000,16 @@ function loadRemoteShift(k){
           return;
         }
         /* السيرفر هو الأصل: الورقة المفتوحه بتتاخد منه إلا لو فيه كتابه لسه ماتبعتتش من الجهاز */
-        if (paperOn(k) && !hasUnsent(k) && !isManager() && adoptRemote(k)) renderPaper(localData(k));
+        if (paperOn(k) && !hasUnsent(k) && !isManager() && adoptRemote(k)){ renderPaper(localData(k)); paperMsg(""); }
       } else if (!busy && paperOn(k) && !isManager()){
         /* مش موجوده على السيرفر: نسخه الجهاز القديمه مبتفضلش */
         var sh = S.sheets[k];
         if (sh && !hasUnsent(k) && (sh.sentRev || 0) > 0){ delete S.sheets[k]; persistNow(); renderPaper(blankPaper(k)); }
       }
-    }).catch(function(){});
+    }).catch(function(){
+      /* مقدرناش نجيب من السيرفر: نقول له بدل ما الورقة تفضل فاضية من غير سبب */
+      if (paperOn(k) && !isManager()) paperMsg("مش قادر أجيب الوردية من السيرفر دلوقتي — اللي على الشاشة من الجهاز بس");
+    });
 }
 
 /* ====== تطبيق على الموبايل ====== */
