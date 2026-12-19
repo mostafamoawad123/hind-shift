@@ -739,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-19.55";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-19.56";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1330,17 +1330,12 @@ function render(){
                          pay: [blankPay(),blankPay()], wd: [blankWd(),blankWd()],
                          cash:"", note:"", exp:null, total:null, gen:null });
     } else {
-      /* ورقة التعديل: لو مفيش حاجه على الجهاز، بنجيب الوردية من السيرفر ونفتحها بسطورها */
+      /* ورقة التعديل: بنعرض اللي على الجهاز فوراً — وبعدها السيرفر هو اللي يحكم */
       var ek = keyOf(cur.date, cur.shift);
       if (hasContent(S.sheets[ek])) renderPaper(localData(ek));
       else if (adoptRemote(ek)) renderPaper(localData(ek));
-      else {
-        renderPaper({ date: splitKey(ek).date, shift: splitKey(ek).shift,
-                      rows: [blankRow(),blankRow(),blankRow(),blankRow(),blankRow(),blankRow()],
-                      pay: [blankPay(),blankPay()], wd: [blankWd(),blankWd()],
-                      cash:"", note:"", exp:null, total:null, gen:null });
-        loadRemoteShift(ek);
-      }
+      else renderPaper(blankPaper(ek));
+      loadRemoteShift(ek);
     }
   }
   renderBar();
@@ -1942,9 +1937,48 @@ function loadRemoteList(){
         if (!seen[k] || blank[k]){ delete S.sheets[k]; dropped = true; }
       }
       if (dropped) persistNow();
+      /* والسيرفر هو الأصل: أي نسخه محفوظه على الجهاز بتتستبدل بيه (إلا الكتابه اللي لسه ماوصلتش) */
+      var swapped = false;
+      R.list.forEach(function(r){
+        if (!r || !r.date) return;
+        var kk = keyOf(r.date, r.shift);
+        R.detail[kk] = { date:r.date, shift:r.shift, rows:r.rows || [], workers:r.workers || [], withdraws:[],
+                         cash:r.cash, expenses:r.expenses, total:r.total, note:r.note };
+        if (hasUnsent(kk)) return;
+        var loc = S.sheets[kk];
+        if (loc && hasContent(loc) && sameAsRemote(kk, r)) return;
+        if (!(loc && hasContent(loc)) && shiftFigures(r.rows, r.workers, r.cash, r.note).empty) return;
+        if (adoptRemote(kk)) swapped = true;
+      });
+      if (swapped) persistNow();
       if (nav.screen === "list") renderList();
     })
     .catch(function(){ R.err = true; if (nav.screen === "list") renderList(); });
+}
+/* هل اللي على الجهاز هو نفسه اللي على السيرفر؟ */
+function sameAsRemote(k, r){
+  var b = payloadFor(k);
+  if (!b) return false;
+  var a = JSON.stringify({ r:b.rows, w:b.workers, c:(b.cash === "" ? "" : String(b.cash)), n:String(b.note || "") });
+  var z = JSON.stringify({ r:(r.rows || []), w:(r.workers || []), c:(r.cash === null || r.cash === undefined ? "" : String(r.cash)), n:String(r.note || "") });
+  return a === z;
+}
+/* ورقة فاضية بالتاريخ والوردية بس */
+function blankPaper(k){
+  return { date: splitKey(k).date, shift: splitKey(k).shift,
+           rows: [blankRow(),blankRow(),blankRow(),blankRow(),blankRow(),blankRow()],
+           pay: [blankPay(),blankPay()], wd: [blankWd(),blankWd()],
+           cash:"", note:"", exp:null, total:null, gen:null };
+}
+function paperOn(k){
+  if (nav.screen !== "paper") return false;
+  var live = (nav.mode === "view") ? nav.key : keyOf(cur.date, cur.shift);
+  return live === k;
+}
+/* في كتابه على الجهاز لسه ماوصلتش للسيرفر؟ */
+function hasUnsent(k){
+  var sh = S.sheets[k];
+  return !!(sh && hasContent(sh) && (sh.rev || 0) !== (sh.sentRev || 0));
 }
 function loadRemoteShift(k){
   if (!dbReady()) return;
@@ -1952,6 +1986,7 @@ function loadRemoteShift(k){
     return fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?id=eq." + encodeURIComponent(k) + "&select=*", { headers: dbHeaders() });
   }).then(function(r){ return r.json(); })
     .then(function(rows){
+      var busy = document.querySelector("#paper input:focus, #noteInput:focus");
       if (rows && rows.length){
         var row = rows[0];
         R.detail[k] = {
@@ -1959,11 +1994,17 @@ function loadRemoteShift(k){
           withdraws: row.withdraws || [], cash: row.cash, expenses: row.expenses,
           total: row.total, note: row.note
         };
-        if (nav.screen === "paper" && nav.mode === "view" && nav.key === k) renderPaper(remoteData(R.detail[k]));
-        /* ولو الورقة مفتوحة للتعديل على نفس الوردية: نفتحها بسطور السيرفر لو الجهاز فاضي */
-        if (nav.screen === "paper" && nav.mode === "edit" && !isManager() && keyOf(cur.date, cur.shift) === k){
-          if (!hasContent(S.sheets[k]) && adoptRemote(k)) renderPaper(localData(k));
+        if (busy) return;
+        if (nav.screen === "paper" && nav.mode === "view" && nav.key === k){
+          renderPaper(remoteData(R.detail[k]));
+          return;
         }
+        /* السيرفر هو الأصل: الورقة المفتوحه بتتاخد منه إلا لو فيه كتابه لسه ماتبعتتش من الجهاز */
+        if (paperOn(k) && !hasUnsent(k) && !isManager() && adoptRemote(k)) renderPaper(localData(k));
+      } else if (!busy && paperOn(k) && !isManager()){
+        /* مش موجوده على السيرفر: نسخه الجهاز القديمه مبتفضلش */
+        var sh = S.sheets[k];
+        if (sh && !hasUnsent(k) && (sh.sentRev || 0) > 0){ delete S.sheets[k]; persistNow(); renderPaper(blankPaper(k)); }
       }
     }).catch(function(){});
 }
