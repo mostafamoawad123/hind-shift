@@ -560,6 +560,15 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .wrap input[data-f="price"], .wrap input[data-f="pay"], .wrap input[data-f="cash"],
   .wrap #genTotal, .wrap #payTotal, .wrap #cExp, .wrap #cTot{font-size:27px !important}
 }
+
+/* ===== كل مربع بعنوانه: تقفيل الورقيه لوحده وسحب العمال لوحدها ===== */
+@media screen and (min-width:900px){
+  #hPayroll{grid-column:2;grid-row:1;border-inline-start:1px solid var(--rule)}
+  .closewrap{grid-column:1;grid-row:1/3}
+  #payRows{grid-column:2;grid-row:2/4}
+  #noteInput{grid-column:3;grid-row:2/4}
+  .bh,.closebox .ch{height:46px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+}
 </style>
 </head>
 <body>
@@ -730,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.49";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.50";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
