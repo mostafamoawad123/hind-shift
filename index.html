@@ -739,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.53";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.54";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1636,6 +1636,8 @@ document.getElementById("listRows").addEventListener("click", function(e){
   var row = e.target.closest ? e.target.closest(".lrow") : null;
   if (!row) return;
   var k = row.getAttribute("data-k");
+  /* المدير بيتنقل بالتاريخ والورديه نفسهم عشان يشوف الورديه اللي داس عليها */
+  if (isManager()){ var pk = splitKey(k); cur.date = pk.date; cur.shift = pk.shift; }
   nav.screen = "paper"; nav.mode = "view"; nav.key = k;
   render();
   if (!hasContent(S.sheets[k])) loadRemoteShift(k);
