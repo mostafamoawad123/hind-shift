@@ -251,7 +251,11 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   font:inherit;font-size:16px;line-height:1;background:transparent;border:0;color:#cfd8cd;
   padding:0 2px;touch-action:manipulation;
 }
-.tabs{display:flex;gap:6px;padding:2px 2px 8px}
+.tabs{display:flex;gap:6px;padding:2px 2px 8px;flex-wrap:wrap;align-items:center}
+.backpaper{
+  font:inherit;font-size:13px;padding:6px 16px;border-radius:14px;
+  border:1px solid #2f4a3a;background:#2f4a3a;color:#fdfbf4;touch-action:manipulation;white-space:nowrap;
+}
 .tab{
   font:inherit;font-size:13px;padding:5px 14px;border-radius:14px;
   border:1px solid #b9ae95;background:#f6f1e3;color:#6b6250;touch-action:manipulation;
@@ -336,6 +340,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .tabs{gap:12px;padding:6px 6px 14px}
   .tab{font-size:18px;padding:10px 26px;border-radius:20px}
   .lout{font-size:16px;padding:10px 14px}
+  .backpaper{font-size:16px;padding:9px 16px}
   .mhead{padding:6px 6px 14px}
   .mtitle{font-size:22px;padding:8px 16px}
   .mnow{padding:0 6px 14px}
@@ -695,6 +700,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
     <div class="tabs">
       <button class="tab on" id="tabShifts" type="button">الورديات</button>
       <button class="tab" id="tabCash" type="button">مصاريف من النقد</button>
+      <button class="backpaper" id="btnBackPaper" type="button">ارجع للورقة</button>
       <button class="lout" id="logoutBtn" type="button">تسجيل خروج</button>
     </div>
     <div class="mhead">
@@ -739,7 +745,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-19.58";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-19.59";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1663,8 +1669,8 @@ document.getElementById("listRows").addEventListener("click", function(e){
   var row = e.target.closest ? e.target.closest(".lrow") : null;
   if (!row) return;
   var k = row.getAttribute("data-k");
-  /* المدير بيتنقل بالتاريخ والورديه نفسهم عشان يشوف الورديه اللي داس عليها */
-  if (isManager()){ var pk = splitKey(k); cur.date = pk.date; cur.shift = pk.shift; }
+  /* الورقة اللي داس عليها هي "آخر ورقة" — عشان زرار ارجع للورقة يرجع لها */
+  var pk = splitKey(k); cur.date = pk.date; cur.shift = pk.shift;
   nav.screen = "paper"; nav.mode = "view"; nav.key = k;
   render();
   if (!hasContent(S.sheets[k])) loadRemoteShift(k);
@@ -1672,6 +1678,13 @@ document.getElementById("listRows").addEventListener("click", function(e){
 document.getElementById("dateBtn").addEventListener("click", function(){ mpOpen("paper"); });
 document.getElementById("dp").addEventListener("change", function(){
   if (this.value){ cur.date = this.value; render(); }
+});
+document.getElementById("btnBackPaper").addEventListener("click", function(){
+  if (!cur.date || !cur.shift){ var n = nowSheet(); cur.date = n.date; cur.shift = n.shift; }
+  nav.screen = "paper";
+  nav.mode = isManager() ? "view" : "edit";
+  nav.key = isManager() ? keyOf(cur.date, cur.shift) : null;
+  render();
 });
 document.getElementById("tabShifts").addEventListener("click", function(){ cashTab = "shifts"; renderList(); });
 document.getElementById("tabCash").addEventListener("click", function(){ cashTab = "cash"; renderList(); loadRemoteCashouts(); });
