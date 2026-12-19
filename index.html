@@ -499,6 +499,32 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
   .foot{margin-top:3px;padding-top:1px}
   .lcard{padding:24px 22px}
 }
+
+/* ===== الكمبيوتر: خانات أوسع ومسافات أحلى + تقفيل الورقيه بوكس مربع ===== */
+@media screen and (min-width:900px){
+  .sheet col.c1{width:26%}
+  .sheet col.c2{width:14%}
+  .sheet col.c3{width:33%}
+  .sheet col.c4{width:9%}
+  .sheet col.c5{width:10%}
+  .sheet col.c6{width:8%}
+  #rows td{height:46px}
+  #rows input{height:44px;padding:0 14px}
+  .sheet th{padding:4px 8px}
+  tfoot td{height:44px;padding:0 14px}
+  .closewrap{margin-top:6px}
+  .closebox{width:auto;min-width:300px;padding:6px 18px 8px}
+  .closebox .ch{padding:5px 4px 7px}
+  .crow{height:50px;padding:0 4px;gap:30px}
+  .crow .val{min-width:100px}
+  .crow input{width:160px;padding:4px 8px}
+  .calcbtn{width:auto;min-width:300px;padding:8px;margin-top:6px}
+  .foot{margin-top:2px;padding-top:0}
+  .bism{line-height:1.05}
+  .actions{margin-top:4px}
+  .savebtn{padding:6px}
+  .clearbtn{padding:6px 14px}
+}
 </style>
 </head>
 <body>
@@ -667,7 +693,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.44";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.45";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -974,7 +1000,13 @@ function renderPaper(data){
 
   var tb = document.getElementById("rows");
   tb.innerHTML = "";
-  for (var i = 0; i < data.rows.length; i++) tb.appendChild(rowEl("rows", i, data.rows[i]));
+  /* على الكمبيوتر بنعرض ١٠ سطور فاضيه بس (والمليان كله) عشان الورقة تدخل الشاشه */
+  var minRows = (window.innerWidth >= 900) ? 10 : 14;
+  var lastFilled = -1;
+  for (var f = 0; f < data.rows.length; f++) if (rowFilled(data.rows[f])) lastFilled = f;
+  var shown = Math.max(minRows, lastFilled + 2);
+  if (shown > data.rows.length) shown = data.rows.length;
+  for (var i = 0; i < shown; i++) tb.appendChild(rowEl("rows", i, data.rows[i]));
 
   var pr = document.getElementById("payRows");
   pr.innerHTML = "";
@@ -1084,8 +1116,16 @@ function fitScreen(){
   b.style.height = h + "px";
   if (h <= avail + 1){ b.style.overflow = "hidden"; de.style.overflowX = "hidden"; }
 }
-var fitT = null;
-function fitSoon(){ if (fitT) clearTimeout(fitT); fitT = setTimeout(function(){ fitT = null; fitScreen(); }, 120); }
+var fitT = null, fitWide = (window.innerWidth >= 900);
+function fitSoon(){
+  if (fitT) clearTimeout(fitT);
+  fitT = setTimeout(function(){
+    fitT = null;
+    var wide = (window.innerWidth >= 900);
+    if (wide !== fitWide){ fitWide = wide; render(); return; }
+    fitScreen();
+  }, 120);
+}
 window.addEventListener("resize", fitSoon);
 window.addEventListener("orientationchange", fitSoon);
 
