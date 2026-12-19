@@ -739,7 +739,7 @@ tfoot td{border:1px solid var(--rule);height:32px;background:#faf7ee}
 "use strict";
 
 /* ====== الإعدادات ====== */
-var BUILD = "2026-12-18.52";   /* نسخة الصفحه — بتتغير مع كل تحديث */
+var BUILD = "2026-12-18.53";   /* نسخة الصفحه — بتتغير مع كل تحديث */
 var SUPABASE_URL = "https://msavftcarffxfcaxzsuu.supabase.co";
 var SUPABASE_KEY = "sb_publishable_bu_kRX80eON5wVx6n6H9Ig_HcjVzV9m";
 var TABLE = "shifts";
@@ -1241,6 +1241,9 @@ function fitScreen(){
   var b = document.body, de = document.documentElement;
   w.style.transform = ""; w.style.width = "";
   b.style.height = ""; b.style.overflow = ""; de.style.overflowX = "";
+  /* التصغير للورقة بس — القائمة وشاشة الدخول بيفضلوا عاديين وبيسكرولوا طبيعي */
+  var lgS = document.getElementById("loginScreen");
+  if (nav.screen !== "paper" || (lgS && !lgS.hidden)){ fitK = 1; return; }
   if (window.innerWidth < 900) return;
   var avail = de.clientHeight;
   var need = w.scrollHeight;
